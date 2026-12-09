@@ -69,7 +69,8 @@ export default function NewITP() {
         })
       })
       const data = await response.json()
-      const text = data.content?.[0]?.text || ''
+      const textBlock = data.content?.find((b: any) => b.type === 'text')
+      const text = textBlock?.text || ''
       const clean = text.replace(/```json|```/g, '').trim()
       const parsed = JSON.parse(clean)
       setActivities(parsed)
