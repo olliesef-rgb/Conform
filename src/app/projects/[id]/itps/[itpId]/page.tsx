@@ -45,9 +45,10 @@ interface Evidence {
   id: string
   itp_activity_id: string
   file_name: string
-  file_url: string
+  storage_path: string
   uploaded_at: string
   caption: string | null
+  url?: string
 }
 
 interface Project {
@@ -173,10 +174,19 @@ export default function ITPDetailPage() {
           .from('itp_activity_evidence')
           .select('*')
           .in('itp_activity_id', actData.map(a => a.id))
+
+        const paths = (evData ?? []).map(ev => ev.storage_path).filter(Boolean)
+        const signedByPath: Record<string, string> = {}
+        if (paths.length > 0) {
+          const { data: signedList } = await supabase.storage.from('evidence').createSignedUrls(paths, 3600)
+          signedList?.forEach(s => { if (s.signedUrl && s.path) signedByPath[s.path] = s.signedUrl })
+        }
+
         const map: Record<string, Evidence[]> = {}
         ;(evData ?? []).forEach(ev => {
+          const withUrl = { ...ev, url: signedByPath[ev.storage_path] }
           if (!map[ev.itp_activity_id]) map[ev.itp_activity_id] = []
-          map[ev.itp_activity_id].push(ev)
+          map[ev.itp_activity_id].push(withUrl)
         })
         setEvidenceMap(map)
       }
@@ -237,10 +247,9 @@ export default function ITPDetailPage() {
       const path = `${activityId}/${Date.now()}-${file.name}`
       const { error: uploadError } = await supabase.storage.from('evidence').upload(path, file)
       if (uploadError) { setError(uploadError.message); continue }
-      const { data: urlData } = supabase.storage.from('evidence').getPublicUrl(path)
       const { data: inserted, error: insertError } = await supabase
         .from('itp_activity_evidence')
-        .insert({ itp_activity_id: activityId, file_name: file.name, file_url: urlData.publicUrl, uploaded_by: user?.id })
+        .insert({ itp_activity_id: activityId, file_name: file.name, storage_path: path, uploaded_by: user?.id })
         .select('*')
         .single()
       if (insertError) { setError(insertError.message); continue }
@@ -249,6 +258,8 @@ export default function ITPDetailPage() {
         await supabase.from('itp_activity_evidence').update({ caption }).eq('id', inserted.id)
         inserted.caption = caption
       }
+      const { data: signedData } = await supabase.storage.from('evidence').createSignedUrl(path, 3600)
+      inserted.url = signedData?.signedUrl
       setEvidenceMap(prev => ({ ...prev, [activityId]: [...(prev[activityId] ?? []), inserted] }))
     }
   }
@@ -639,7 +650,7 @@ export default function ITPDetailPage() {
                               <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 4 }}>
                                 {(evidenceMap[act.id] ?? []).map(ev => (
                                   <div key={ev.id}>
-                                    <a href={ev.file_url} target="_blank" rel="noreferrer" style={{ fontSize: 10, color: colors.primary, textDecoration: 'underline', wordBreak: 'break-all' }}>
+                                    <a href={ev.url} target="_blank" rel="noreferrer" style={{ fontSize: 10, color: colors.primary, textDecoration: 'underline', wordBreak: 'break-all' }}>
                                       {ev.file_name}
                                     </a>
                                     <div style={{ fontSize: 9, color: colors.textMuted, marginTop: 1 }}>
