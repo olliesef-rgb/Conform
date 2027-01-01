@@ -53,6 +53,7 @@ async function retrieveRelevantChunks(
   queryEmbedding: number[],
   projectId: string | null,
   documentIds: string[] | null,
+  orgId: string,
   limit = 6
 ): Promise<string> {
   if (!projectId) return ''
@@ -63,6 +64,7 @@ async function retrieveRelevantChunks(
     match_count: limit,
     filter_project: projectId,
     filter_document_ids: documentIds && documentIds.length > 0 ? documentIds : null,
+    filter_org_id: orgId,
   })
 
   if (error || !data?.length) return ''
@@ -119,7 +121,7 @@ async function handleGenerate(req: NextRequest) {
 
   const [similarITPs, relevantChunks] = await Promise.all([
     retrieveSimilarITPs(queryEmbedding, organisationId),
-    retrieveRelevantChunks(queryEmbedding, safeProjectId, documentIds ?? null),
+    retrieveRelevantChunks(queryEmbedding, safeProjectId, documentIds ?? null, organisationId),
   ])
 
   const systemPrompt = `You are a senior NZ construction quality engineer specialising in ITP (Inspection and Test Plan) development. You have deep knowledge of AS/NZS standards, Watercare ESS specifications, Auckland Transport requirements, and NZ construction quality systems.

@@ -24,13 +24,14 @@ async function generateEmbedding(text: string): Promise<number[] | null> {
   } catch { return null }
 }
 
-async function retrieveSimilarSWMS(embedding: number[]): Promise<string> {
+async function retrieveSimilarSWMS(embedding: number[], orgId: string): Promise<string> {
   try {
     const { data: chunks } = await supabase.rpc('match_document_chunks', {
       query_embedding: embedding,
       match_count: 5,
       filter_scope: 'global',
       filter_project: null,
+      filter_org_id: orgId,
     })
     if (!chunks || chunks.length === 0) return ''
     return chunks.map((c: { content: string }) => c.content).join('\n\n---\n\n')
@@ -72,7 +73,7 @@ async function handleGenerate(req: NextRequest) {
   const queryText = `${workDescription} ${discipline} ${clientType} ${workLocation || ''} ${additionalContext || ''}`
   const embedding = await generateEmbedding(queryText)
   let ragContext = ''
-  if (embedding) ragContext = await retrieveSimilarSWMS(embedding)
+  if (embedding) ragContext = await retrieveSimilarSWMS(embedding, (auth as AuthSuccess).organisationId)
 
   const systemPrompt = `You are a senior NZ construction safety engineer with 20 years experience writing SWMS documents compliant with HSWA 2015.
 

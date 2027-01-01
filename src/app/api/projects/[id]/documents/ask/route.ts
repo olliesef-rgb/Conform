@@ -69,6 +69,7 @@ export const POST = withErrorReporting(async function POST(req: NextRequest, { p
     filter_scope: 'project',
     filter_project: projectId,
     filter_document_ids: documentIds && documentIds.length > 0 ? documentIds : null,
+    filter_org_id: (auth as AuthSuccess).organisationId,
   })
 
   if (matchError) {
