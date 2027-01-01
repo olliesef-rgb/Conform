@@ -52,13 +52,19 @@ export default function DailyAllocationPage() {
     const prestart = prestarts?.[0] ?? null
     setPrestartNote(prestart?.planned_works ?? '')
 
-    const { data: notices } = await supabase
+    // Case-insensitive on type ('ce' vs 'CE' have both been seen in the data)
+    // and excluding only 'closed' (not just matching 'open') so a CE that's
+    // moved to 'pending_response' - which happens the moment anyone records
+    // a response - doesn't silently vanish from this list while still being
+    // the active variation everyone's tracking.
+    const { data: notices, error: noticesError } = await supabase
       .from('notices')
       .select('id, title')
       .eq('project_id', projectId)
-      .eq('type', 'CE')
-      .eq('status', 'open')
+      .ilike('type', 'CE')
+      .neq('status', 'closed')
       .order('raised_at', { ascending: false })
+    if (noticesError) console.error('Failed to load CE notices for variation dropdown:', noticesError)
     setCeNotices(notices ?? [])
 
     const { data: allocation } = await supabase
