@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import * as Sentry from '@sentry/nextjs'
 import { generateEmbedding } from '@/lib/embeddings'
 import { getAuthedUser, requireProjectOrg, authErrorResponse, AuthSuccess } from '@/lib/auth/apiAuth'
+import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 
 const { createClient } = require('@supabase/supabase-js')
 
@@ -94,6 +95,13 @@ async function handleGenerate(req: NextRequest) {
   // tsconfig has "strict": false, so TS doesn't narrow `auth` after the
   // guard above - cast explicitly instead of relying on that narrowing.
   const organisationId = (auth as AuthSuccess).organisationId
+
+  // Cap how many ITP generations one person can trigger per hour, so a
+  // confused click-loop (or a script) can't run up Anthropic costs.
+  const rate = await checkRateLimit((auth as AuthSuccess).userId, 'generate-itp', 20, 60)
+  if (!rate.allowed) {
+    return NextResponse.json(rateLimitResponse(60), { status: 429 })
+  }
 
   // If a projectId was supplied, confirm it actually belongs to this
   // organisation before pulling that project's specifications/drawings into

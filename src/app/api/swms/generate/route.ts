@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import * as Sentry from '@sentry/nextjs'
 import { createClient } from '@supabase/supabase-js'
-import { getAuthedUser, authErrorResponse } from '@/lib/auth/apiAuth'
+import { getAuthedUser, authErrorResponse, AuthSuccess } from '@/lib/auth/apiAuth'
+import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -55,6 +56,13 @@ async function handleGenerate(req: NextRequest) {
   // every call straight to the Anthropic key above.
   const auth = await getAuthedUser()
   if (!auth.ok) return authErrorResponse(auth)
+
+  // Cap how many SWMS generations one person can trigger per hour, so a
+  // confused click-loop (or a script) can't run up Anthropic costs.
+  const rate = await checkRateLimit((auth as AuthSuccess).userId, 'generate-swms', 20, 60)
+  if (!rate.allowed) {
+    return NextResponse.json(rateLimitResponse(60), { status: 429 })
+  }
 
   const {
     workDescription, discipline, clientType, workLocation,

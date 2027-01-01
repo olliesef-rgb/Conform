@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { generateEmbedding } from '@/lib/embeddings'
-import { requireProjectOrg, authErrorResponse } from '@/lib/auth/apiAuth'
+import { requireProjectOrg, authErrorResponse, AuthSuccess } from '@/lib/auth/apiAuth'
+import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit'
+import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -30,7 +32,7 @@ function extractKeywords(question: string): string[] {
   return Array.from(new Set(words)).slice(0, 8)
 }
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export const POST = withErrorReporting(async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const projectId = params.id
 
   // Confirm the signed-in caller's organisation actually owns this project
@@ -38,6 +40,13 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   // Anthropic credit answering questions about them.
   const auth = await requireProjectOrg(projectId)
   if (!auth.ok) return authErrorResponse(auth)
+
+  // Cap how many document questions one person can ask per hour, so a
+  // confused click-loop (or a script) can't run up Anthropic costs.
+  const rate = await checkRateLimit((auth as AuthSuccess).userId, 'documents-ask', 30, 60)
+  if (!rate.allowed) {
+    return NextResponse.json(rateLimitResponse(60), { status: 429 })
+  }
 
   const { question, documentIds } = await req.json()
 
@@ -122,7 +131,7 @@ RULES:
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5',
       max_tokens: 1200,
       system: systemPrompt,
       messages: [{ role: 'user', content: userPrompt }],
@@ -133,4 +142,4 @@ RULES:
   const answer = data.content?.[0]?.text ?? 'No answer returned - check the Anthropic API key has credits.'
 
   return NextResponse.json({ answer, sources: sourceNames })
-}
+}, 'Document question failed. This has been logged for review.')
