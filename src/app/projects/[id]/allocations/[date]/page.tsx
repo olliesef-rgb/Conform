@@ -241,14 +241,7 @@ export default function DailyAllocationPage() {
         setAllocationId(id)
       }
 
-      await Promise.all([
-        supabase.from('daily_labour').delete().eq('allocation_id', id),
-        supabase.from('daily_plant').delete().eq('allocation_id', id),
-        supabase.from('daily_materials').delete().eq('allocation_id', id),
-      ])
-
       const labourRows = labour.filter(r => r.person_name.trim()).map((r, i) => ({
-        allocation_id: id,
         person_name: r.person_name,
         company: r.company || null,
         is_subcontractor: r.is_subcontractor,
@@ -259,7 +252,6 @@ export default function DailyAllocationPage() {
         notice_id: r.notice_id || null,
       }))
       const plantRows = plant.filter(r => r.description.trim()).map((r, i) => ({
-        allocation_id: id,
         description: r.description,
         unit_id: r.unit_id || null,
         company: r.company || null,
@@ -270,7 +262,6 @@ export default function DailyAllocationPage() {
         notice_id: r.notice_id || null,
       }))
       const materialRows = materials.filter(r => r.material_name.trim()).map((r, i) => ({
-        allocation_id: id,
         material_name: r.material_name,
         unit: r.unit || null,
         quantity: r.quantity ? parseFloat(r.quantity) : null,
@@ -279,9 +270,19 @@ export default function DailyAllocationPage() {
         notice_id: r.notice_id || null,
       }))
 
-      if (labourRows.length) await supabase.from('daily_labour').insert(labourRows)
-      if (plantRows.length) await supabase.from('daily_plant').insert(plantRows)
-      if (materialRows.length) await supabase.from('daily_materials').insert(materialRows)
+      // Replace the day's labour/plant/materials rows via a single DB
+      // function call that deletes and re-inserts in one transaction, instead
+      // of 6 separate round-trips. A dropped connection or bad value can no
+      // longer wipe the existing rows while leaving nothing in their place -
+      // either the whole replace lands, or none of it does, and either way
+      // we now know whether it actually worked before saying "Saved".
+      const { error: replaceError } = await supabase.rpc('replace_daily_allocation_rows', {
+        p_allocation_id: id,
+        p_labour: labourRows,
+        p_plant: plantRows,
+        p_materials: materialRows,
+      })
+      if (replaceError) throw new Error(replaceError.message)
 
       setSuccess('Saved')
     } catch (e: any) {

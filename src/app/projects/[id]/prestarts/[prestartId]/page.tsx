@@ -65,6 +65,7 @@ export default function PrestartDetailPage() {
   const [newCompany, setNewCompany] = useState('')
   const [confirmAttendance, setConfirmAttendance] = useState(false)
   const [signing, setSigning] = useState(false)
+  const [signOnError, setSignOnError] = useState('')
 
   async function loadSignons() {
     const { data } = await supabase.from('prestart_signons').select('*').eq('prestart_id', prestartId).order('signed_at', { ascending: true })
@@ -103,11 +104,21 @@ export default function PrestartDetailPage() {
   async function handleSignOn() {
     if (!newName.trim() || !confirmAttendance) return
     setSigning(true)
-    await supabase.from('prestart_signons').insert({
+    setSignOnError('')
+    const { error } = await supabase.from('prestart_signons').insert({
       prestart_id: prestartId,
       name: newName.trim(),
       company: newCompany.trim() || null,
     })
+    if (error) {
+      // Leave the name/company/checkbox as entered so nothing the person
+      // typed is lost - without this, a failed sign-on looked identical to
+      // a successful one (form cleared either way) and the worker would
+      // walk away believing they'd signed on when nothing was saved.
+      setSignOnError('Sign-on failed to save: ' + error.message + '. Please try again.')
+      setSigning(false)
+      return
+    }
     setNewName('')
     setNewCompany('')
     setConfirmAttendance(false)
@@ -244,6 +255,9 @@ export default function PrestartDetailPage() {
               </div>
             )}
 
+            {signOnError && (
+              <div style={{ fontSize: 13, color: colors.danger, padding: '6px 0' }}>{signOnError}</div>
+            )}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 10, alignItems: 'center', marginTop: 8 }}>
               <input type="text" placeholder="Your name" value={newName} onChange={e => setNewName(e.target.value)} style={inputStyle} />
               <input type="text" placeholder="Company (optional)" value={newCompany} onChange={e => setNewCompany(e.target.value)} style={inputStyle} />

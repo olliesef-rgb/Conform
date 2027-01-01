@@ -276,19 +276,14 @@ export default function SWMSDetailPage() {
 
     const newPpe = editPpe ? editPpe.split(',').map(s => s.trim()).filter(Boolean) : []
 
-    const { error: updateSwmsError } = await supabase.from('swms').update({
-      title: editTitle,
-      work_description: editWorkDescription,
-      discipline: editDiscipline,
-      work_location: editWorkLocation,
-      principal_contractor: editPrincipalContractor,
-      ppe_requirements: newPpe,
-      revision: newRevision,
-    }).eq('id', swmsId)
-    if (updateSwmsError) { setError(updateSwmsError.message); setSavingEdit(false); return }
-
+    // Save the activity rows BEFORE bumping the SWMS's own revision number -
+    // this way, if one row fails partway through (e.g. a bad AI-generated
+    // value), the live revision is untouched rather than already bumped while
+    // some activities are still the old ones.
     if (deletedActivityIds.length > 0) {
-      await supabase.from('swms_activities').delete().in('id', deletedActivityIds)
+      const { error: delActError } = await supabase.from('swms_activities').delete().in('id', deletedActivityIds)
+      if (delActError) { setError(delActError.message); setSavingEdit(false); return }
+      setDeletedActivityIds([])
     }
 
     for (let i = 0; i < editActivities.length; i++) {
@@ -308,10 +303,27 @@ export default function SWMSDetailPage() {
         const { error: updActError } = await supabase.from('swms_activities').update(payload).eq('id', a.id)
         if (updActError) { setError(updActError.message); setSavingEdit(false); return }
       } else {
-        const { error: insActError } = await supabase.from('swms_activities').insert({ ...payload, swms_id: swmsId })
+        // Record the new row's id in state immediately. If a later activity
+        // in this same save fails and the person presses Save again, this
+        // row must be treated as an update next time - without capturing the
+        // id here, a retry would insert it a second time as a duplicate.
+        const { data: insData, error: insActError } = await supabase.from('swms_activities').insert({ ...payload, swms_id: swmsId }).select('id').single()
         if (insActError) { setError(insActError.message); setSavingEdit(false); return }
+        const key = a._key
+        setEditActivities(prev => prev.map(row => row._key === key ? { ...row, id: insData.id } : row))
       }
     }
+
+    const { error: updateSwmsError } = await supabase.from('swms').update({
+      title: editTitle,
+      work_description: editWorkDescription,
+      discipline: editDiscipline,
+      work_location: editWorkLocation,
+      principal_contractor: editPrincipalContractor,
+      ppe_requirements: newPpe,
+      revision: newRevision,
+    }).eq('id', swmsId)
+    if (updateSwmsError) { setError(updateSwmsError.message); setSavingEdit(false); return }
 
     const snapshotAfter = {
       swms: {
