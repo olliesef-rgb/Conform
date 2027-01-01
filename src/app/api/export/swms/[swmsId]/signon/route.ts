@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { createClient } from '@supabase/supabase-js'
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle } from 'docx'
 import { requireRecordProjectAccess, authErrorResponse } from '@/lib/auth/apiAuth'
@@ -8,7 +9,7 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 )
 
-export async function GET(req: NextRequest, { params }: { params: { swmsId: string } }) {
+export const GET = withErrorReporting(async function GET(req: NextRequest, { params }: { params: { swmsId: string } }) {
   const auth = await requireRecordProjectAccess('swms', 'id', params.swmsId)
   if (!auth.ok) return authErrorResponse(auth)
 
@@ -102,4 +103,4 @@ export async function GET(req: NextRequest, { params }: { params: { swmsId: stri
       'Content-Disposition': `attachment; filename="${swms.swms_number}-signon-rev${swms.revision}.docx"`,
     },
   })
-}
+}, 'SWMS sign-on export failed. This has been logged for review.')

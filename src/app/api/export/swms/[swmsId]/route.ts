@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { createClient } from '@supabase/supabase-js'
 import {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
@@ -105,7 +106,7 @@ function riskColor(score: number) {
 }
 
 // â”€â”€ GET handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-export async function GET(
+export const GET = withErrorReporting(async function GET(
   _req: NextRequest,
   { params }: { params: { swmsId: string } }
 ) {
@@ -1279,4 +1280,4 @@ export async function GET(
       'Content-Length': buffer.length.toString(),
     },
   })
-}
+}, 'SWMS export failed. This has been logged for review.')

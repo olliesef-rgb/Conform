@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { requireProjectOrg, authErrorResponse } from '@/lib/auth/apiAuth'
 
 const { createClient } = require('@supabase/supabase-js')
@@ -128,7 +129,7 @@ function makeTable(headers: string[], rows: string[][]) {
   return new Table({ rows: [headerRow, ...bodyRows], width: { size: 100, type: WidthType.PERCENTAGE } })
 }
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export const GET = withErrorReporting(async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const projectId = params.id
 
   const auth = await requireProjectOrg(projectId)
@@ -273,4 +274,4 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       'Cache-Control': 'no-store',
     },
   })
-}
+}, 'Report export failed. This has been logged for review.')

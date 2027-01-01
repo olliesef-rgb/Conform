@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { createClient } from '@supabase/supabase-js'
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle } from 'docx'
 import { requireRecordProjectAccess, authErrorResponse } from '@/lib/auth/apiAuth'
@@ -45,7 +46,7 @@ function bodyText(text: string) {
   })
 }
 
-export async function GET(req: NextRequest, { params }: { params: { observationId: string } }) {
+export const GET = withErrorReporting(async function GET(req: NextRequest, { params }: { params: { observationId: string } }) {
   const auth = await requireRecordProjectAccess('safety_observations', 'id', params.observationId)
   if (!auth.ok) return authErrorResponse(auth)
 
@@ -114,4 +115,4 @@ export async function GET(req: NextRequest, { params }: { params: { observationI
       'Content-Disposition': `attachment; filename="${observation.observation_number}.docx"`,
     },
   })
-}
+}, 'Safety observation export failed. This has been logged for review.')

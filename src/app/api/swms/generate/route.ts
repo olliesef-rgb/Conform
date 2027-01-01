@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import * as Sentry from '@sentry/nextjs'
 import { createClient } from '@supabase/supabase-js'
 import { getAuthedUser, authErrorResponse } from '@/lib/auth/apiAuth'
 
@@ -36,6 +37,18 @@ async function retrieveSimilarSWMS(embedding: number[]): Promise<string> {
 }
 
 export async function POST(req: NextRequest) {
+  try {
+    return await handleGenerate(req)
+  } catch (error) {
+    Sentry.captureException(error)
+    return NextResponse.json(
+      { error: 'SWMS generation failed. This has been logged for review.' },
+      { status: 500 }
+    )
+  }
+}
+
+async function handleGenerate(req: NextRequest) {
   // This endpoint only draws on the global SWMS library (not a specific
   // project's documents), so the only check needed is "is someone actually
   // signed in" - previously this ran for anyone, logged in or not, billing

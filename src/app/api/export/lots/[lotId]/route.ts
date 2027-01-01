@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { createClient } from '@supabase/supabase-js'
 import {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
@@ -116,7 +117,7 @@ function signatureBlock(role: string) {
 
 export const dynamic = 'force-dynamic'
 
-export async function GET(req: NextRequest, { params }: { params: { lotId: string } }) {
+export const GET = withErrorReporting(async function GET(req: NextRequest, { params }: { params: { lotId: string } }) {
   const auth = await requireRecordProjectAccess('lots', 'id', params.lotId)
   if (!auth.ok) return authErrorResponse(auth)
 
@@ -262,4 +263,4 @@ export async function GET(req: NextRequest, { params }: { params: { lotId: strin
       'Cache-Control': 'no-store',
     },
   })
-}
+}, 'Lot package export failed. This has been logged for review.')

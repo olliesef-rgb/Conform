@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import * as Sentry from '@sentry/nextjs'
 import { generateEmbedding } from '@/lib/embeddings'
 import { getAuthedUser, requireProjectOrg, authErrorResponse, AuthSuccess } from '@/lib/auth/apiAuth'
 
@@ -72,6 +73,18 @@ async function retrieveRelevantChunks(
 }
 
 export async function POST(req: NextRequest) {
+  try {
+    return await handleGenerate(req)
+  } catch (error) {
+    Sentry.captureException(error)
+    return NextResponse.json(
+      { error: 'ITP generation failed. This has been logged for review.' },
+      { status: 500 }
+    )
+  }
+}
+
+async function handleGenerate(req: NextRequest) {
   const { workDescription, discipline, clientType, additionalContext, projectId, documentIds } = await req.json()
 
   // Who is actually calling this? Everything below is scoped to THEIR

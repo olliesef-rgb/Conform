@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { createClient } from '@supabase/supabase-js'
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle, HeadingLevel } from 'docx'
 
@@ -55,7 +56,7 @@ function bodyText(text: string) {
   })
 }
 
-export async function GET(req: NextRequest, { params }: { params: { noticeId: string } }) {
+export const GET = withErrorReporting(async function GET(req: NextRequest, { params }: { params: { noticeId: string } }) {
   const { data: notice, error } = await supabase.from('notices').select('*').eq('id', params.noticeId).single()
   if (error || !notice) return NextResponse.json({ error: 'Notice not found' }, { status: 404 })
 
@@ -146,4 +147,4 @@ export async function GET(req: NextRequest, { params }: { params: { noticeId: st
       'Content-Disposition': `attachment; filename="${notice.notice_number}.docx"`,
     },
   })
-}
+}, 'Notice export failed. This has been logged for review.')

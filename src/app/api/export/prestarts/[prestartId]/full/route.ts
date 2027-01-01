@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { createClient } from '@supabase/supabase-js'
 import {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
@@ -304,7 +305,7 @@ function spacer() {
   return new Paragraph({ text: '', spacing: { after: 200 } })
 }
 
-export async function GET(req: NextRequest, { params }: { params: { prestartId: string } }) {
+export const GET = withErrorReporting(async function GET(req: NextRequest, { params }: { params: { prestartId: string } }) {
   const prestartId = params.prestartId
 
   const auth = await requireRecordProjectAccess('prestarts', 'id', prestartId)
@@ -486,4 +487,4 @@ export async function GET(req: NextRequest, { params }: { params: { prestartId: 
       'Content-Disposition': 'attachment; filename="prestart-full-' + prestart.date + '.docx"',
     },
   })
-}
+}, 'Pre-start export failed. This has been logged for review.')

@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, HeadingLevel, AlignmentType, WidthType } from 'docx'
 import { NextRequest } from 'next/server'
+import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { requireRecordProjectAccess, authErrorResponse } from '@/lib/auth/apiAuth'
 
 const supabase = createClient(
@@ -8,7 +9,7 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 )
 
-export async function GET(req: NextRequest, { params }: { params: { prestartId: string } }) {
+export const GET = withErrorReporting(async function GET(req: NextRequest, { params }: { params: { prestartId: string } }) {
   const prestartId = params.prestartId
 
   const auth = await requireRecordProjectAccess('prestarts', 'id', prestartId)
@@ -81,4 +82,4 @@ export async function GET(req: NextRequest, { params }: { params: { prestartId: 
       'Content-Disposition': 'attachment; filename="prestart-signon-' + prestart.date + '.docx"',
     },
   })
-}
+}, 'Pre-start sign-on export failed. This has been logged for review.')

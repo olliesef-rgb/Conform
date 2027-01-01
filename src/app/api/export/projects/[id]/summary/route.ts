@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { createClient } from '@supabase/supabase-js'
 import {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
@@ -51,7 +52,7 @@ function countBy<T>(rows: T[], key: (r: T) => string) {
   return map
 }
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export const GET = withErrorReporting(async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const projectId = params.id
 
   const auth = await requireProjectOrg(projectId)
@@ -161,4 +162,4 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       'Content-Disposition': `attachment; filename="Project-Summary-${project.name.replace(/[^a-z0-9]+/gi, '-')}.docx"`,
     },
   })
-}
+}, 'Project summary export failed. This has been logged for review.')

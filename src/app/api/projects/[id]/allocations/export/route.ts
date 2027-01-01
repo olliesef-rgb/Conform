@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { requireProjectOrg, authErrorResponse } from '@/lib/auth/apiAuth'
 
 const { createClient } = require('@supabase/supabase-js')
@@ -25,7 +26,7 @@ function addSheet(workbook: any, name: string, headers: string[], rows: any[][])
 
 export const dynamic = 'force-dynamic'
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export const GET = withErrorReporting(async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const projectId = params.id
 
   const auth = await requireProjectOrg(projectId)
@@ -89,4 +90,4 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       'Cache-Control': 'no-store',
     },
   })
-}
+}, 'Resourcing export failed. This has been logged for review.')

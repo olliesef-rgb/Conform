@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { createClient } from '@supabase/supabase-js'
 import {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
@@ -128,7 +129,7 @@ const COL = [700, 2800, 1000, 1500, 2000, 900, 1000, 500, 700, 1858]
 // sum = 12958 (fits A4 landscape with 0.5" margins each side)
 
 // --- GET handler ---
-export async function GET(
+export const GET = withErrorReporting(async function GET(
   req: NextRequest,
   { params }: { params: { itpId: string } }
 ) {
@@ -574,4 +575,4 @@ export async function GET(
       'Content-Length': buffer.length.toString(),
     },
   })
-}
+}, 'ITP export failed. This has been logged for review.')

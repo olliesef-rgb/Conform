@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import * as Sentry from '@sentry/nextjs'
 import { generateEmbedding } from '@/lib/embeddings'
 import { requireProjectOrg, getAuthedUser, authErrorResponse, AuthSuccess } from '@/lib/auth/apiAuth'
 
@@ -51,6 +52,18 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 }
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+  try {
+    return await handleUpload(req, params)
+  } catch (error) {
+    Sentry.captureException(error)
+    return NextResponse.json(
+      { error: 'Document upload failed. This has been logged for review.' },
+      { status: 500 }
+    )
+  }
+}
+
+async function handleUpload(req: NextRequest, params: { id: string }) {
   const projectId = params.id
 
   // Confirm the caller actually belongs to this project's organisation
