@@ -136,30 +136,52 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
 
   const itpBlocks: (Paragraph | Table)[] = []
 
+  // Batch-fetch activities/checklist/evidence for EVERY ITP in the lot up
+  // front (one round-trip each) instead of querying per-ITP inside the loop
+  // below - a lot with N ITPs previously meant ~3N sequential DB queries
+  // just to build this one document.
+  const itpIds = (itps ?? []).map((itp: any) => itp.id)
+
+  let allActivities: any[] = []
+  let allChecklists: any[] = []
+  if (itpIds.length > 0) {
+    const [{ data: actData }, { data: clData }] = await Promise.all([
+      supabase.from('itp_activities').select('*').in('itp_id', itpIds).order('sort_order', { ascending: true }),
+      supabase.from('itp_qa_checklist').select('*').in('itp_id', itpIds).order('item_number', { ascending: true }),
+    ])
+    allActivities = actData ?? []
+    allChecklists = clData ?? []
+  }
+
+  const allActIds = allActivities.map((a: any) => a.id)
+  let allEvidence: any[] = []
+  if (allActIds.length > 0) {
+    const { data: evData } = await supabase.from('itp_activity_evidence').select('*').in('itp_activity_id', allActIds)
+    allEvidence = evData ?? []
+  }
+
+  const activitiesByItp: Record<string, any[]> = {}
+  allActivities.forEach((a: any) => {
+    if (!activitiesByItp[a.itp_id]) activitiesByItp[a.itp_id] = []
+    activitiesByItp[a.itp_id].push(a)
+  })
+
+  const checklistByItp: Record<string, any[]> = {}
+  allChecklists.forEach((c: any) => {
+    if (!checklistByItp[c.itp_id]) checklistByItp[c.itp_id] = []
+    checklistByItp[c.itp_id].push(c)
+  })
+
+  const evidenceByActivityAll: Record<string, any[]> = {}
+  allEvidence.forEach((e: any) => {
+    if (!evidenceByActivityAll[e.itp_activity_id]) evidenceByActivityAll[e.itp_activity_id] = []
+    evidenceByActivityAll[e.itp_activity_id].push(e)
+  })
+
   for (const itp of itps ?? []) {
-    const { data: activities } = await supabase
-      .from('itp_activities')
-      .select('*')
-      .eq('itp_id', itp.id)
-      .order('sort_order', { ascending: true })
-
-    const { data: checklist } = await supabase
-      .from('itp_qa_checklist')
-      .select('*')
-      .eq('itp_id', itp.id)
-      .order('item_number', { ascending: true })
-
-    const actIds = (activities ?? []).map((a: any) => a.id)
-    let evidence: any[] = []
-    if (actIds.length > 0) {
-      const { data: evData } = await supabase.from('itp_activity_evidence').select('*').in('itp_activity_id', actIds)
-      evidence = evData ?? []
-    }
-    const evidenceByActivity: Record<string, any[]> = {}
-    evidence.forEach((e: any) => {
-      if (!evidenceByActivity[e.itp_activity_id]) evidenceByActivity[e.itp_activity_id] = []
-      evidenceByActivity[e.itp_activity_id].push(e)
-    })
+    const activities = activitiesByItp[itp.id] ?? []
+    const checklist = checklistByItp[itp.id] ?? []
+    const evidenceByActivity = evidenceByActivityAll
 
     const total = (activities ?? []).length
     const done = (activities ?? []).filter((a: any) => a.is_complete).length
@@ -207,8 +229,22 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
   const noticeBlocks: Paragraph[] = []
   const STATUS_LABELS: Record<string, string> = { open: 'Open', pending_response: 'Pending Response', closed: 'Closed' }
 
+  // Same batching as above - fetch all notices' evidence in one query
+  // instead of once per notice inside the loop.
+  const noticeIds = (notices ?? []).map((n: any) => n.id)
+  let allNoticeEvidence: any[] = []
+  if (noticeIds.length > 0) {
+    const { data: neData } = await supabase.from('notice_evidence').select('*').in('notice_id', noticeIds)
+    allNoticeEvidence = neData ?? []
+  }
+  const evidenceByNotice: Record<string, any[]> = {}
+  allNoticeEvidence.forEach((e: any) => {
+    if (!evidenceByNotice[e.notice_id]) evidenceByNotice[e.notice_id] = []
+    evidenceByNotice[e.notice_id].push(e)
+  })
+
   for (const n of notices ?? []) {
-    const { data: ev } = await supabase.from('notice_evidence').select('*').eq('notice_id', n.id)
+    const ev = evidenceByNotice[n.id] ?? []
     noticeBlocks.push(h3(`${n.type} ${n.notice_number} - ${n.title}`))
     noticeBlocks.push(bodyText(`Status: ${STATUS_LABELS[n.status] ?? n.status}`))
     noticeBlocks.push(bodyText(n.description))
