@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { fetchAllRows } from '@/lib/supabase/fetchAll'
 import {
   PageShell, PageHeader, Card, CardHeader, CardBody, Button, Badge, StatCard,
   EmptyState, SkeletonCard, colors, Icon
@@ -65,11 +66,20 @@ export default function Dashboard() {
 
         let activities: ActivityRow[] = []
         if (itps.length > 0) {
-          const { data: actData } = await supabase
-            .from('itp_activities')
-            .select('itp_id, is_complete')
-            .in('itp_id', itps.map(i => i.id))
-          activities = actData ?? []
+          const itpIds = itps.map(i => i.id)
+          // Org-wide across every project - at ~10-14 activities per ITP,
+          // roughly 70-100 ITPs hits Supabase's 1,000-row-per-request cap,
+          // which silently drops the rest with no error. Page through it
+          // instead of a single unbounded select, or completion % quietly
+          // goes wrong once the org has enough history.
+          activities = await fetchAllRows<ActivityRow>(({ from, to }) =>
+            supabase
+              .from('itp_activities')
+              .select('itp_id, is_complete')
+              .in('itp_id', itpIds)
+              .order('itp_id')
+              .range(from, to)
+          )
         }
 
         const stats: Record<string, ProjectStats> = {}

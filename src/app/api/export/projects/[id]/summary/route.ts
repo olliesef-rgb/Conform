@@ -118,7 +118,7 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
       properties: {},
       children: [
         h1(`Project Summary - ${project.name}`),
-        bodyText(`Generated: ${new Date().toLocaleString('en-NZ')}`),
+        bodyText(`Generated: ${new Date().toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland' })}`),
 
         h2('Lots & ITP Completion'),
         new Table({ width: { size: 9500, type: WidthType.DXA }, rows: lotTableRows }),

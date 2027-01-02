@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { requireProjectOrg, authErrorResponse } from '@/lib/auth/apiAuth'
+import { fetchAllRows } from '@/lib/supabase/fetchAll'
 
 const { createClient } = require('@supabase/supabase-js')
 const ExcelJS = require('exceljs')
@@ -34,10 +35,19 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
 
   const supabase = createServiceClient()
 
-  const [{ data: labour }, { data: plant }, { data: materials }] = await Promise.all([
-    supabase.from('daily_labour').select('person_name, company, is_subcontractor, role, hours, rate, daily_allocations!inner(project_id, date)').eq('daily_allocations.project_id', projectId),
-    supabase.from('daily_plant').select('description, company, is_subcontractor, hours, rate, daily_allocations!inner(project_id, date)').eq('daily_allocations.project_id', projectId),
-    supabase.from('daily_materials').select('material_name, unit, quantity, rate, daily_allocations!inner(project_id, date)').eq('daily_allocations.project_id', projectId),
+  // This is a full-history export handed to finance - of everywhere
+  // Supabase's silent 1,000-row cap could bite, an unbounded export like
+  // this is the worst place for it to go unnoticed. Page through all three.
+  const [labour, plant, materials] = await Promise.all([
+    fetchAllRows<any>(({ from, to }) =>
+      supabase.from('daily_labour').select('person_name, company, is_subcontractor, role, hours, rate, daily_allocations!inner(project_id, date)').eq('daily_allocations.project_id', projectId).order('id').range(from, to)
+    ),
+    fetchAllRows<any>(({ from, to }) =>
+      supabase.from('daily_plant').select('description, company, is_subcontractor, hours, rate, daily_allocations!inner(project_id, date)').eq('daily_allocations.project_id', projectId).order('id').range(from, to)
+    ),
+    fetchAllRows<any>(({ from, to }) =>
+      supabase.from('daily_materials').select('material_name, unit, quantity, rate, daily_allocations!inner(project_id, date)').eq('daily_allocations.project_id', projectId).order('id').range(from, to)
+    ),
   ])
 
   const workbook = new ExcelJS.Workbook()

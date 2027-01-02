@@ -176,7 +176,7 @@ export const GET = withErrorReporting(async function GET(
   }
 
   const formattedDate = itp.created_at
-    ? new Date(itp.created_at).toLocaleDateString('en-NZ', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    ? new Date(itp.created_at).toLocaleDateString('en-NZ', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Pacific/Auckland' })
     : ''
 
   // --- Document ---

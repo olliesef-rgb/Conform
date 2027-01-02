@@ -6,6 +6,7 @@ import {
   WidthType, BorderStyle, ImageRun, PageBreak,
 } from 'docx'
 import { requireRecordProjectAccess, authErrorResponse } from '@/lib/auth/apiAuth'
+import { safeFetchImageBuffer } from '@/lib/safeImageFetch'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -25,9 +26,12 @@ async function fetchImageRun(fileUrl: string, fileName: string) {
   const type = IMG_EXT[ext]
   if (!type) return null
   try {
-    const res = await fetch(fileUrl)
-    if (!res.ok) return null
-    const buf = Buffer.from(await res.arrayBuffer())
+    // Restricted to this project's own Supabase Storage host, with a
+    // timeout and a size cap - see safeImageFetch.ts for why: fileUrl
+    // comes straight from a DB column set at upload time, with nothing
+    // stopping an arbitrary URL being inserted there directly via the API.
+    const buf = await safeFetchImageBuffer(fileUrl)
+    if (!buf) return null
     return new ImageRun({
       data: buf,
       type,
@@ -267,7 +271,7 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
         bodyText(`Lot: ${lotLabel}${lot.name && lot.lot_number ? ' - ' + lot.name : ''}`),
         bodyText(`Status: ${lot.status || '-'}`),
         bodyText(`Description: ${lot.description || '-'}`),
-        bodyText(`Generated: ${new Date().toLocaleString('en-NZ')}`),
+        bodyText(`Generated: ${new Date().toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland' })}`),
 
         new Paragraph({ children: [new PageBreak()] }),
         h1('Inspection & Test Plans'),

@@ -86,10 +86,16 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
           rows: [
             new TableRow({ children: [labelCell('Status'), valueCell(observation.status === 'open' ? 'Open' : 'Closed')] }),
             new TableRow({ children: [labelCell('Raised By'), valueCell(observation.raised_by_email || '-')] }),
-            new TableRow({ children: [labelCell('Raised At'), valueCell(new Date(observation.raised_at).toLocaleString('en-NZ'))] }),
+            // 'en-NZ' only controls date ORDER/punctuation, not the actual
+            // time zone - without an explicit timeZone, Vercel's server
+            // clock (UTC) is used, so a 7am NZ observation printed as
+            // 6pm the previous day (UTC+13 in NZ summer). timeZone here
+            // makes it print in NZ local time regardless of where the
+            // server process runs.
+            new TableRow({ children: [labelCell('Raised At'), valueCell(new Date(observation.raised_at).toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland' }))] }),
             new TableRow({ children: [labelCell('Linked SWMS'), valueCell(swmsLabel)] }),
             new TableRow({ children: [labelCell('Resolved Via'), valueCell(revisionLabel)] }),
-            new TableRow({ children: [labelCell('Closed At'), valueCell(observation.closed_at ? new Date(observation.closed_at).toLocaleString('en-NZ') : '-')] }),
+            new TableRow({ children: [labelCell('Closed At'), valueCell(observation.closed_at ? new Date(observation.closed_at).toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland' }) : '-')] }),
           ],
         }),
 

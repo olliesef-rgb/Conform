@@ -223,5 +223,12 @@ Return only the JSON object.`
   })
 
   const data = await response.json()
+  // See api/generate/route.ts for why this check matters: Anthropic's own
+  // error body is valid JSON with a non-2xx status, so without this check
+  // a real failure (bad key, no credits, rate limit) gets forwarded to the
+  // client as a disguised HTTP 200 instead of being logged and surfaced.
+  if (!response.ok) {
+    throw new Error(`Anthropic API error (${response.status}): ${data?.error?.message ?? JSON.stringify(data)}`)
+  }
   return NextResponse.json(data)
 }

@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { fetchAllRows } from '@/lib/supabase/fetchAll'
+import { nzMidnightUtcIso } from '@/lib/nzTime'
 import {
   PageShell, PageHeader, Card, Button, LoadingPage, colors
 } from '@/components/ui'
@@ -147,6 +149,14 @@ export default function ReportsPage() {
   async function load() {
     setLoading(true)
     const toExclusive = addDaysLocal(dateTo, 1)
+    // dateFrom/dateTo/toExclusive stay as plain "YYYY-MM-DD" for the
+    // `date`-only prestarts.date filter below. The four queries that filter
+    // a `timestamp with time zone` column (created_at/raised_at) instead
+    // need real NZ-midnight UTC instants - a bare date string there gets
+    // compared as UTC midnight, silently miscounting anything raised in
+    // the first half of the NZ day as belonging to the previous day.
+    const dateFromUtc = nzMidnightUtcIso(dateFrom)
+    const toExclusiveUtc = nzMidnightUtcIso(toExclusive)
 
     const { data: proj } = await supabase.from('projects').select('name').eq('id', projectId).single()
     setProjectName(proj?.name ?? 'Project')
@@ -160,10 +170,10 @@ export default function ReportsPage() {
       { data: allocData },
     ] = await Promise.all([
       supabase.from('prestarts').select('id, date').eq('project_id', projectId).gte('date', dateFrom).lte('date', dateTo),
-      supabase.from('itps').select('id, itp_number, title, status, created_at').eq('project_id', projectId).gte('created_at', dateFrom).lt('created_at', toExclusive),
-      supabase.from('swms').select('id, swms_number, title, status, created_at').eq('project_id', projectId).gte('created_at', dateFrom).lt('created_at', toExclusive),
-      supabase.from('safety_observations').select('id, observation_number, category, description, status, raised_at').eq('project_id', projectId).gte('raised_at', dateFrom).lt('raised_at', toExclusive),
-      supabase.from('notices').select('id, type, notice_number, title, status, raised_at').eq('project_id', projectId).gte('raised_at', dateFrom).lt('raised_at', toExclusive),
+      supabase.from('itps').select('id, itp_number, title, status, created_at').eq('project_id', projectId).gte('created_at', dateFromUtc).lt('created_at', toExclusiveUtc),
+      supabase.from('swms').select('id, swms_number, title, status, created_at').eq('project_id', projectId).gte('created_at', dateFromUtc).lt('created_at', toExclusiveUtc),
+      supabase.from('safety_observations').select('id, observation_number, category, description, status, raised_at').eq('project_id', projectId).gte('raised_at', dateFromUtc).lt('raised_at', toExclusiveUtc),
+      supabase.from('notices').select('id, type, notice_number, title, status, raised_at').eq('project_id', projectId).gte('raised_at', dateFromUtc).lt('raised_at', toExclusiveUtc),
       supabase.from('daily_allocations').select('id, date').eq('project_id', projectId).gte('date', dateFrom).lte('date', dateTo),
     ])
 
@@ -174,13 +184,17 @@ export default function ReportsPage() {
     setNotices(noticeData ?? [])
 
     if (itpData && itpData.length > 0) {
-      const { data: activities } = await supabase
-        .from('itp_activities')
-        .select('is_complete')
-        .in('itp_id', itpData.map(i => i.id))
+      const itpIds = itpData.map(i => i.id)
+      // Paged: a long report period plus org-wide ITP history can exceed
+      // Supabase's 1,000-row-per-request cap, which silently drops the rest
+      // with no error - understating the completion % with nothing showing
+      // anything was cut off.
+      const activities = await fetchAllRows<{ is_complete: boolean }>(({ from, to }) =>
+        supabase.from('itp_activities').select('is_complete').in('itp_id', itpIds).order('id').range(from, to)
+      )
       setItpCompletion({
-        total: activities?.length ?? 0,
-        complete: activities?.filter(a => a.is_complete).length ?? 0,
+        total: activities.length,
+        complete: activities.filter(a => a.is_complete).length,
       })
     } else {
       setItpCompletion({ total: 0, complete: 0 })
@@ -188,14 +202,20 @@ export default function ReportsPage() {
 
     const allocationIds = (allocData ?? []).map(a => a.id)
     if (allocationIds.length > 0) {
-      const [{ data: labour }, { data: plant }, { data: materials }] = await Promise.all([
-        supabase.from('daily_labour').select('person_name, company, is_subcontractor, role, hours, rate, allocation_id').in('allocation_id', allocationIds),
-        supabase.from('daily_plant').select('description, unit_id, company, is_subcontractor, hours, rate, allocation_id').in('allocation_id', allocationIds),
-        supabase.from('daily_materials').select('material_name, unit, quantity, rate, allocation_id').in('allocation_id', allocationIds),
+      const [labour, plant, materials] = await Promise.all([
+        fetchAllRows<any>(({ from, to }) =>
+          supabase.from('daily_labour').select('person_name, company, is_subcontractor, role, hours, rate, allocation_id').in('allocation_id', allocationIds).order('id').range(from, to)
+        ),
+        fetchAllRows<any>(({ from, to }) =>
+          supabase.from('daily_plant').select('description, unit_id, company, is_subcontractor, hours, rate, allocation_id').in('allocation_id', allocationIds).order('id').range(from, to)
+        ),
+        fetchAllRows<any>(({ from, to }) =>
+          supabase.from('daily_materials').select('material_name, unit, quantity, rate, allocation_id').in('allocation_id', allocationIds).order('id').range(from, to)
+        ),
       ])
-      setLabourRaw((labour ?? []).map((r: any) => ({ ...r, cost: (r.hours != null && r.rate != null) ? r.hours * r.rate : null })))
-      setPlantRaw((plant ?? []).map((r: any) => ({ ...r, cost: (r.hours != null && r.rate != null) ? r.hours * r.rate : null })))
-      setMaterialRaw((materials ?? []).map((r: any) => ({ ...r, cost: (r.quantity != null && r.rate != null) ? r.quantity * r.rate : null })))
+      setLabourRaw(labour.map((r: any) => ({ ...r, cost: (r.hours != null && r.rate != null) ? r.hours * r.rate : null })))
+      setPlantRaw(plant.map((r: any) => ({ ...r, cost: (r.hours != null && r.rate != null) ? r.hours * r.rate : null })))
+      setMaterialRaw(materials.map((r: any) => ({ ...r, cost: (r.quantity != null && r.rate != null) ? r.quantity * r.rate : null })))
     } else {
       setLabourRaw([]); setPlantRaw([]); setMaterialRaw([])
     }

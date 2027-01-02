@@ -140,7 +140,20 @@ RULES:
   })
 
   const data = await response.json()
-  const answer = data.content?.[0]?.text ?? 'No answer returned - check the Anthropic API key has credits.'
+  // Same masking risk as api/generate and api/swms/generate: Anthropic's
+  // error body is valid JSON with a non-2xx status, so without this check a
+  // real failure gets silently treated as a (wrong) answer below instead of
+  // being logged and surfaced as an error.
+  if (!response.ok) {
+    throw new Error(`Anthropic API error (${response.status}): ${data?.error?.message ?? JSON.stringify(data)}`)
+  }
+  // Reading content[0] directly breaks whenever the model returns a
+  // thinking block before its text block - content[0] is then the thinking
+  // block, which has no .text, so a valid paid-for answer showed as "check
+  // your API key has credits". Find the actual text block instead, wherever
+  // it sits in the content array.
+  const textBlock = Array.isArray(data.content) ? data.content.find((b: any) => b.type === 'text') : null
+  const answer = textBlock?.text ?? 'No answer returned - check the Anthropic API key has credits.'
 
   return NextResponse.json({ answer, sources: sourceNames })
 }, 'Document question failed. This has been logged for review.')

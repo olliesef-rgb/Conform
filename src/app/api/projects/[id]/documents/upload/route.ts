@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { randomUUID } from 'crypto'
 import * as Sentry from '@sentry/nextjs'
 import { generateEmbedding } from '@/lib/embeddings'
 import { requireProjectOrg, getAuthedUser, authErrorResponse, AuthSuccess } from '@/lib/auth/apiAuth'
@@ -106,7 +107,12 @@ async function handleUpload(req: NextRequest, params: { id: string }) {
     }, { status: 400 })
   }
 
-  const storagePath = `projects/${projectId}/${Date.now()}-${file.name}`
+  // Use a random key for the storage path, never the raw filename: an
+  // uploaded file's real name (which may contain macrons, en dashes,
+  // slashes, or other path-like characters) is kept only in the `name`/
+  // `filename` columns above, not in the path Supabase Storage actually
+  // writes to.
+  const storagePath = `projects/${projectId}/${randomUUID()}.pdf`
   const { error: uploadError } = await supabase.storage.from('documents').upload(storagePath, buffer, {
     contentType: 'application/pdf',
     upsert: true,

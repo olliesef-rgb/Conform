@@ -153,7 +153,7 @@ export const GET = withErrorReporting(async function GET(
   const plantEquipment: string[] = Array.isArray(swms.plant_equipment) ? swms.plant_equipment : []
 
   const formattedDate = new Date(swms.created_at).toLocaleDateString('en-NZ', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
+    day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Pacific/Auckland',
   })
 
   // â”€â”€ Document â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -833,15 +833,29 @@ export const GET = withErrorReporting(async function GET(
                 typeof h === 'string' ? h : h?.description || ''
               ).join('\n')
 
-              // Map rating to LÃ—C=R
+              // Map rating to L/C, then look the score up in the SAME matrix
+              // printed further down this document - it is NOT a plain L x C
+              // multiplication (row 4/"Likely" x col 5/"Extreme" prints as 24,
+              // not 4*5=20), so multiplying here silently understated every
+              // medium/high/critical activity against the matrix on the page.
               const ratingToL: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 }
               const ratingToC: Record<string, number> = { low: 2, medium: 3, high: 4, critical: 5 }
+              // riskMatrix[L-1][C-1], matching the printed matrix's rows
+              // (Likelihood 1-5) and columns (Consequence 1-5: Insignificant
+              // .. Extreme) exactly.
+              const riskMatrix = [
+                [1, 3, 7, 12, 16],
+                [2, 5, 10, 15, 19],
+                [4, 9, 14, 18, 22],
+                [6, 11, 17, 21, 24],
+                [8, 13, 20, 23, 25],
+              ]
               const iL = ratingToL[act.initial_risk_rating] ?? 2
               const iC = ratingToC[act.initial_risk_rating] ?? 3
-              const iR = iL * iC
+              const iR = riskMatrix[iL - 1][iC - 1]
               const rL = ratingToL[act.residual_risk_rating] ?? 1
               const rC = ratingToC[act.residual_risk_rating] ?? 2
-              const rR = rL * rC
+              const rR = riskMatrix[rL - 1][rC - 1]
 
               const iFill = riskFill(iR)
               const rFill = riskFill(rR)
@@ -988,6 +1002,25 @@ export const GET = withErrorReporting(async function GET(
         }),
 
         spacer(160),
+
+        // â”€â”€ EMERGENCY RESPONSE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // This was loaded from additional_sections.emergency_response but
+        // never actually written into the document - the saved text was
+        // silently dropped on every export. Unlike the hazard-identification
+        // ticks (left blank on purpose so the engineer ticks them by hand in
+        // Word), there's no reason to omit this: it's free text the person
+        // already typed in, so it prints as-is, one paragraph per line.
+        ...(emergencyResponse.trim() ? [
+          new Paragraph({
+            spacing: { before: 0, after: 100 },
+            children: [new TextRun({ text: 'EMERGENCY RESPONSE PROCEDURES', bold: true, size: 26, color: TEAL, font: 'Arial' })],
+          }),
+          ...emergencyResponse.split('\n').map(line => new Paragraph({
+            spacing: { after: 60 },
+            children: [new TextRun({ text: line || ' ', size: 18, font: 'Arial' })],
+          })),
+          spacer(160),
+        ] : []),
 
         // â”€â”€ PAGE BREAK before appendix â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         new Paragraph({ children: [new PageBreak()] }),

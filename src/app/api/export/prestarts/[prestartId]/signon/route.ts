@@ -49,7 +49,10 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
       new TableCell({ children: [new Paragraph(s.name)] }),
       new TableCell({ children: [new Paragraph(s.company || '')] }),
       new TableCell({ children: [new Paragraph('(signed online)')] }),
-      new TableCell({ children: [new Paragraph(new Date(s.signed_at).toLocaleTimeString('en-NZ'))] }),
+      // Without an explicit timeZone, this prints in the server's clock
+      // (UTC on Vercel) - a 7:15am NZ sign-on would show as 6:15pm the
+      // previous day (NZ is UTC+12/+13).
+      new TableCell({ children: [new Paragraph(new Date(s.signed_at).toLocaleTimeString('en-NZ', { timeZone: 'Pacific/Auckland' }))] }),
     ],
   }))
 

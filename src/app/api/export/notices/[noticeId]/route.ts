@@ -118,9 +118,9 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
           rows: [
             new TableRow({ children: [labelCell('Status'), valueCell(STATUS_LABELS[notice.status] ?? notice.status)] }),
             new TableRow({ children: [labelCell('Raised By'), valueCell(notice.raised_by_email || '-')] }),
-            new TableRow({ children: [labelCell('Raised At'), valueCell(new Date(notice.raised_at).toLocaleString('en-NZ'))] }),
+            new TableRow({ children: [labelCell('Raised At'), valueCell(new Date(notice.raised_at).toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland' }))] }),
             new TableRow({ children: [labelCell('Responded By'), valueCell(notice.responded_by_name || '-')] }),
-            new TableRow({ children: [labelCell('Closed At'), valueCell(notice.closed_at ? new Date(notice.closed_at).toLocaleString('en-NZ') : '-')] }),
+            new TableRow({ children: [labelCell('Closed At'), valueCell(notice.closed_at ? new Date(notice.closed_at).toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland' }) : '-')] }),
           ],
         }),
 

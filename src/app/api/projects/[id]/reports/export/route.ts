@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { requireProjectOrg, authErrorResponse } from '@/lib/auth/apiAuth'
+import { fetchAllRows } from '@/lib/supabase/fetchAll'
+import { nzMidnightUtcIso } from '@/lib/nzTime'
 
 const { createClient } = require('@supabase/supabase-js')
 const {
@@ -142,6 +144,15 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
   const dateFrom = searchParams.get('from') || new Date(new Date().getFullYear(), new Date().getMonth(), 1).toLocaleDateString('en-CA')
   const dateTo = searchParams.get('to') || today
   const toExclusive = addDaysLocal(dateTo, 1)
+  // dateFrom/dateTo/toExclusive above stay as plain "YYYY-MM-DD" for the
+  // `date`-only columns (prestarts.date, daily_allocations.date), which
+  // need no timezone conversion. The four queries below filter `timestamp
+  // with time zone` columns instead (created_at/raised_at) - for those,
+  // a bare date string is compared as UTC midnight, not NZ midnight, so
+  // anything raised in the first half of the NZ day was silently counted
+  // as the previous day. Use real NZ-midnight UTC instants for those.
+  const dateFromUtc = nzMidnightUtcIso(dateFrom)
+  const toExclusiveUtc = nzMidnightUtcIso(toExclusive)
 
   const { data: proj } = await supabase.from('projects').select('name').eq('id', projectId).single()
   const projectName = proj?.name ?? 'Project'
@@ -155,10 +166,10 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
     { data: allocData },
   ] = await Promise.all([
     supabase.from('prestarts').select('id, date').eq('project_id', projectId).gte('date', dateFrom).lte('date', dateTo),
-    supabase.from('itps').select('id, itp_number, title, status, created_at').eq('project_id', projectId).gte('created_at', dateFrom).lt('created_at', toExclusive),
-    supabase.from('swms').select('id, swms_number, title, status, created_at').eq('project_id', projectId).gte('created_at', dateFrom).lt('created_at', toExclusive),
-    supabase.from('safety_observations').select('id, observation_number, category, description, status, raised_at').eq('project_id', projectId).gte('raised_at', dateFrom).lt('raised_at', toExclusive),
-    supabase.from('notices').select('id, type, notice_number, title, status, raised_at').eq('project_id', projectId).gte('raised_at', dateFrom).lt('raised_at', toExclusive),
+    supabase.from('itps').select('id, itp_number, title, status, created_at').eq('project_id', projectId).gte('created_at', dateFromUtc).lt('created_at', toExclusiveUtc),
+    supabase.from('swms').select('id, swms_number, title, status, created_at').eq('project_id', projectId).gte('created_at', dateFromUtc).lt('created_at', toExclusiveUtc),
+    supabase.from('safety_observations').select('id, observation_number, category, description, status, raised_at').eq('project_id', projectId).gte('raised_at', dateFromUtc).lt('raised_at', toExclusiveUtc),
+    supabase.from('notices').select('id, type, notice_number, title, status, raised_at').eq('project_id', projectId).gte('raised_at', dateFromUtc).lt('raised_at', toExclusiveUtc),
     supabase.from('daily_allocations').select('id, date').eq('project_id', projectId).gte('date', dateFrom).lte('date', dateTo),
   ])
 
@@ -171,24 +182,38 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
     return (order[a.status] ?? 9) - (order[b.status] ?? 9)
   })
 
+  // Supabase caps any single request at 1,000 rows with no error when more
+  // match - over a long report date range (a full year of daily crew
+  // entries, or enough ITPs org-wide) these queries can genuinely exceed
+  // that, silently understating totals with nothing to indicate it. Page
+  // through all of them instead of a single unbounded select.
   let itpComplete = 0, itpTotal = 0
   if (itps.length > 0) {
-    const { data: activities } = await supabase.from('itp_activities').select('is_complete').in('itp_id', itps.map((i: any) => i.id))
-    itpTotal = activities?.length ?? 0
-    itpComplete = activities?.filter((a: any) => a.is_complete).length ?? 0
+    const itpIds = itps.map((i: any) => i.id)
+    const activities = await fetchAllRows<{ is_complete: boolean }>(({ from, to }) =>
+      supabase.from('itp_activities').select('is_complete').in('itp_id', itpIds).order('id').range(from, to)
+    )
+    itpTotal = activities.length
+    itpComplete = activities.filter((a) => a.is_complete).length
   }
 
   const allocationIds = (allocData ?? []).map((a: any) => a.id)
   let labourRaw: any[] = [], plantRaw: any[] = [], materialRaw: any[] = []
   if (allocationIds.length > 0) {
-    const [{ data: labour }, { data: plant }, { data: materials }] = await Promise.all([
-      supabase.from('daily_labour').select('person_name, company, is_subcontractor, role, hours, rate').in('allocation_id', allocationIds),
-      supabase.from('daily_plant').select('description, unit_id, company, is_subcontractor, hours, rate').in('allocation_id', allocationIds),
-      supabase.from('daily_materials').select('material_name, unit, quantity, rate').in('allocation_id', allocationIds),
+    const [labour, plant, materials] = await Promise.all([
+      fetchAllRows<any>(({ from, to }) =>
+        supabase.from('daily_labour').select('person_name, company, is_subcontractor, role, hours, rate').in('allocation_id', allocationIds).order('id').range(from, to)
+      ),
+      fetchAllRows<any>(({ from, to }) =>
+        supabase.from('daily_plant').select('description, unit_id, company, is_subcontractor, hours, rate').in('allocation_id', allocationIds).order('id').range(from, to)
+      ),
+      fetchAllRows<any>(({ from, to }) =>
+        supabase.from('daily_materials').select('material_name, unit, quantity, rate').in('allocation_id', allocationIds).order('id').range(from, to)
+      ),
     ])
-    labourRaw = (labour ?? []).map((r: any) => ({ ...r, cost: (r.hours != null && r.rate != null) ? r.hours * r.rate : null }))
-    plantRaw = (plant ?? []).map((r: any) => ({ ...r, cost: (r.hours != null && r.rate != null) ? r.hours * r.rate : null }))
-    materialRaw = (materials ?? []).map((r: any) => ({ ...r, cost: (r.quantity != null && r.rate != null) ? r.quantity * r.rate : null }))
+    labourRaw = labour.map((r: any) => ({ ...r, cost: (r.hours != null && r.rate != null) ? r.hours * r.rate : null }))
+    plantRaw = plant.map((r: any) => ({ ...r, cost: (r.hours != null && r.rate != null) ? r.hours * r.rate : null }))
+    materialRaw = materials.map((r: any) => ({ ...r, cost: (r.quantity != null && r.rate != null) ? r.quantity * r.rate : null }))
   }
 
   const daysInRange = daysBetweenInclusive(dateFrom, dateTo)

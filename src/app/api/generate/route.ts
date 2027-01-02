@@ -196,5 +196,14 @@ Generate 10-14 activities covering Preliminaries, Materials, Installation, Testi
   })
 
   const data = await response.json()
+  // Anthropic returns its own error body (invalid key, no credits, rate
+  // limit, overload) with a non-2xx status, but it's still valid JSON - so
+  // forwarding it straight to the client with NextResponse.json() silently
+  // turns a real failure into an HTTP 200 full of garbage content. Throwing
+  // here routes it through the catch block above: logged to Sentry and
+  // returned as a real error instead of a fake "success".
+  if (!response.ok) {
+    throw new Error(`Anthropic API error (${response.status}): ${data?.error?.message ?? JSON.stringify(data)}`)
+  }
   return NextResponse.json(data)
 }

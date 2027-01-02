@@ -6,6 +6,7 @@ import {
   WidthType, BorderStyle, ImageRun,
 } from 'docx'
 import { requireRecordProjectAccess, authErrorResponse } from '@/lib/auth/apiAuth'
+import { safeFetchImageBuffer } from '@/lib/safeImageFetch'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -65,9 +66,10 @@ async function fetchImageForDocx(url: string): Promise<{ data: Buffer; width: nu
     const type = typeMap[ext]
     if (!type) return null
 
-    const res = await fetch(url)
-    if (!res.ok) return null
-    const data = Buffer.from(await res.arrayBuffer())
+    // Restricted to this project's own Supabase Storage host, with a
+    // timeout and a size cap - see safeImageFetch.ts for why.
+    const data = await safeFetchImageBuffer(url)
+    if (!data) return null
 
     const dims = getImageDimensions(data, type)
     if (!dims || !dims.width || !dims.height) return null
@@ -292,7 +294,7 @@ function signOnRows(signons: any[], widths: number[]) {
       new TableCell({ width: { size: widths[0], type: WidthType.PERCENTAGE }, borders: cellBorders, margins: cellMargins, children: [new Paragraph({ children: [new TextRun(s.name)] })] }),
       new TableCell({ width: { size: widths[1], type: WidthType.PERCENTAGE }, borders: cellBorders, margins: cellMargins, children: [new Paragraph({ children: [new TextRun(s.company || '-')] })] }),
       new TableCell({ width: { size: widths[2], type: WidthType.PERCENTAGE }, borders: cellBorders, margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: '(signed online)', italics: true })] })] }),
-      new TableCell({ width: { size: widths[3], type: WidthType.PERCENTAGE }, borders: cellBorders, margins: cellMargins, children: [new Paragraph({ children: [new TextRun(new Date(s.signed_at).toLocaleString('en-NZ'))] })] }),
+      new TableCell({ width: { size: widths[3], type: WidthType.PERCENTAGE }, borders: cellBorders, margins: cellMargins, children: [new Paragraph({ children: [new TextRun(new Date(s.signed_at).toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland' }))] })] }),
     ],
   }))
   // Enough blank rows to fill a whole page on its own, since Attendee List now starts
@@ -338,6 +340,17 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
   const allPermits = [...(permitsRaw ?? [])].sort((a: any, b: any) => PERMIT_ORDER.indexOf(a.permit_type) - PERMIT_ORDER.indexOf(b.permit_type))
 
   const { data: deliveries } = await supabase.from('prestart_deliveries').select('*').eq('prestart_id', prestartId)
+
+  // The old free-text `prestart.crew` field was replaced by structured
+  // prestart_labour/prestart_plant rows once the Pre-Start pages moved to
+  // per-person/per-item entry, but this export was never updated to match -
+  // it kept reading the old text field, which is empty on every Pre-Start
+  // created since then, so the printed document showed "-" for crew with
+  // no plant section at all.
+  const { data: labourRaw } = await supabase.from('prestart_labour').select('*').eq('prestart_id', prestartId).order('sort_order')
+  const labour = labourRaw ?? []
+  const { data: plantRaw } = await supabase.from('prestart_plant').select('*').eq('prestart_id', prestartId).order('sort_order')
+  const plant = plantRaw ?? []
 
   const { data: signons } = await supabase
     .from('prestart_signons')
@@ -387,7 +400,30 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
   children.push(labelValueTable([['Nominated First Aiders', prestart.nominated_first_aiders || '-']], SIGNOFF_LABEL_WIDTH))
   children.push(spacer())
 
-  children.push(boxSection('Crew / Attendees (As Planned)', textBoxContent(prestart.crew || '-')))
+  const crewWidths = [34, 22, 22, 22]
+  const crewRows = labour.length === 0
+    ? [blankDataRow(crewWidths)]
+    : [
+        ...labour.map((r: any) => dataBodyRow(
+          [r.person_name || '-', r.company || '-', r.is_subcontractor === null ? '-' : (r.is_subcontractor ? 'Subcontractor' : 'Internal'), r.role || '-'],
+          crewWidths
+        )),
+        blankDataRow(crewWidths),
+      ]
+  children.push(dataSection('Crew / Attendees (As Planned)', ['Name', 'Company', 'Type', 'Role'], crewWidths, crewRows))
+  children.push(spacer())
+
+  const plantWidths = [46, 27, 27]
+  const plantRows = plant.length === 0
+    ? [blankDataRow(plantWidths)]
+    : [
+        ...plant.map((r: any) => dataBodyRow(
+          [r.description || '-', r.company || '-', r.is_subcontractor === null ? '-' : (r.is_subcontractor ? 'Subcontractor' : 'Internal')],
+          plantWidths
+        )),
+        blankDataRow(plantWidths),
+      ]
+  children.push(dataSection('Plant (As Planned)', ['Description', 'Company', 'Type'], plantWidths, plantRows))
   children.push(spacer())
 
   children.push(boxSection('Planned Works For Today', textBoxContent(prestart.planned_works || '-', 2, 16)))

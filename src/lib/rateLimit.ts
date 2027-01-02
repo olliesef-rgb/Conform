@@ -13,6 +13,13 @@ function createServiceClient() {
 // the last `windowMinutes`, the call is rejected with a 429 before any
 // Anthropic credit is spent.
 //
+// The count-then-insert used to be two separate round-trips from here,
+// which meant a burst of simultaneous requests could all read the same
+// under-limit count and all proceed - bypassing the cap entirely. The
+// check and the insert now happen atomically in a single DB function
+// (check_and_record_rate_limit), serialized per user+route via an
+// advisory lock, so that race is closed.
+//
 // This intentionally fails OPEN: if the rate-limit check itself errors
 // (e.g. a transient DB issue), we let the request through rather than
 // blocking real work because of a logging failure.
@@ -23,29 +30,21 @@ export async function checkRateLimit(
   windowMinutes: number
 ): Promise<{ allowed: boolean; remaining: number }> {
   const supabase = createServiceClient()
-  const windowStart = new Date(Date.now() - windowMinutes * 60_000).toISOString()
 
-  const { count, error } = await supabase
-    .from('api_rate_limit_hits')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId)
-    .eq('route', route)
-    .gte('created_at', windowStart)
+  const { data, error } = await supabase
+    .rpc('check_and_record_rate_limit', {
+      p_user_id: userId,
+      p_route: route,
+      p_limit: limit,
+      p_window_minutes: windowMinutes,
+    })
+    .single()
 
-  if (error) {
+  if (error || !data) {
     return { allowed: true, remaining: limit }
   }
 
-  const used = count ?? 0
-  if (used >= limit) {
-    return { allowed: false, remaining: 0 }
-  }
-
-  // Record this call. Best-effort - if the insert fails we still allowed
-  // the request above, so we don't throw here either.
-  await supabase.from('api_rate_limit_hits').insert({ user_id: userId, route })
-
-  return { allowed: true, remaining: limit - used - 1 }
+  return { allowed: (data as any).allowed, remaining: (data as any).remaining }
 }
 
 export function rateLimitResponse(windowMinutes: number) {

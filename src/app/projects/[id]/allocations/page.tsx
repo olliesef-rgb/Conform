@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { fetchAllRows } from '@/lib/supabase/fetchAll'
 import {
   PageShell, PageHeader, Card, Button, LoadingPage, SkeletonCard, colors
 } from '@/components/ui'
@@ -96,10 +97,21 @@ export default function AllocationsReportPage() {
       .order('date', { ascending: false })
     setAllocations(allocs ?? [])
 
-    const [{ data: labour }, { data: plant }, { data: materials }] = await Promise.all([
-      supabase.from('daily_labour').select('person_name, company, is_subcontractor, role, hours, rate, daily_allocations!inner(project_id, date)').eq('daily_allocations.project_id', projectId),
-      supabase.from('daily_plant').select('description, unit_id, company, is_subcontractor, hours, rate, daily_allocations!inner(project_id, date)').eq('daily_allocations.project_id', projectId),
-      supabase.from('daily_materials').select('material_name, unit, quantity, rate, daily_allocations!inner(project_id, date)').eq('daily_allocations.project_id', projectId),
+    // This has no date bound - it's the project's ENTIRE labour/plant/
+    // materials history - so of every 1,000-row-cap risk in the app, this
+    // is the one most likely to already be silently truncating on a
+    // long-running project. Page through all three instead of one
+    // unbounded select each.
+    const [labour, plant, materials] = await Promise.all([
+      fetchAllRows<any>(({ from, to }) =>
+        supabase.from('daily_labour').select('person_name, company, is_subcontractor, role, hours, rate, daily_allocations!inner(project_id, date)').eq('daily_allocations.project_id', projectId).order('id').range(from, to)
+      ),
+      fetchAllRows<any>(({ from, to }) =>
+        supabase.from('daily_plant').select('description, unit_id, company, is_subcontractor, hours, rate, daily_allocations!inner(project_id, date)').eq('daily_allocations.project_id', projectId).order('id').range(from, to)
+      ),
+      fetchAllRows<any>(({ from, to }) =>
+        supabase.from('daily_materials').select('material_name, unit, quantity, rate, daily_allocations!inner(project_id, date)').eq('daily_allocations.project_id', projectId).order('id').range(from, to)
+      ),
     ])
 
     setLabourRaw((labour ?? []).map((r: any) => ({
