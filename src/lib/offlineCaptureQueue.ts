@@ -18,12 +18,11 @@ const DB_VERSION = 1
 export type QueuedUpload =
   | { kind: 'itp'; activityId: string; fileName: string; caption: string; file: File }
   | { kind: 'notice'; noticeId: string; fileName: string; caption: string; file: File }
+  | { kind: 'safety'; observationId: string; fileName: string; caption: string; file: File }
   | {
       kind: 'site'
       prestartId: string
-      dailyMaterialId: string | null
-      dailyPlantId: string | null
-      itpActivityId: string | null
+      category: string | null
       fileName: string
       caption: string
       file: File
@@ -117,6 +116,7 @@ export async function flushQueuedUploads(supabase: any): Promise<{ uploaded: num
     let path = ''
     if (p.kind === 'itp') path = `${p.activityId}/${Date.now()}-${p.fileName}`
     if (p.kind === 'notice') path = `notices/${p.noticeId}/${Date.now()}-${p.fileName}`
+    if (p.kind === 'safety') path = `safety-observations/${p.observationId}/${Date.now()}-${p.fileName}`
     if (p.kind === 'site') path = `prestart/${p.prestartId}/${Date.now()}-${p.fileName}`
 
     const { error: upErr } = await supabase.storage.from('evidence').upload(path, p.file)
@@ -129,18 +129,19 @@ export async function flushQueuedUploads(supabase: any): Promise<{ uploaded: num
       if (p.caption && inserted) await supabase.from('itp_activity_evidence').update({ caption: p.caption }).eq('id', inserted.id)
     }
     if (p.kind === 'notice') {
-      const { data: pub } = supabase.storage.from('evidence').getPublicUrl(path)
       const { data: inserted } = await supabase.from('notice_evidence')
-        .insert({ notice_id: p.noticeId, file_name: p.fileName, file_url: pub.publicUrl, uploaded_by: user?.id ?? null })
+        .insert({ notice_id: p.noticeId, file_name: p.fileName, file_url: path, uploaded_by: user?.id ?? null })
         .select('id').single()
       if (p.caption && inserted) await supabase.from('notice_evidence').update({ caption: p.caption }).eq('id', inserted.id)
+    }
+    if (p.kind === 'safety') {
+      await supabase.from('safety_observation_evidence')
+        .insert({ observation_id: p.observationId, file_name: p.fileName, file_url: path, uploaded_by: user?.id ?? null })
     }
     if (p.kind === 'site') {
       await supabase.from('site_captures').insert({
         prestart_id: p.prestartId,
-        daily_material_id: p.dailyMaterialId,
-        daily_plant_id: p.dailyPlantId,
-        itp_activity_id: p.itpActivityId,
+        category: p.category,
         file_name: p.fileName,
         storage_path: path,
         caption: p.caption || null,

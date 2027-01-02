@@ -30,6 +30,28 @@ interface ObsEvidence {
   uploaded_at: string
 }
 
+// evidence bucket is private; older rows may have a stored public-format URL rather than
+// a bare storage path - extract the path portion so we can always resolve a signed URL.
+function storagePathFromStored(v: string) {
+  if (v.startsWith('http')) {
+    const idx = v.indexOf('/evidence/')
+    return idx >= 0 ? v.slice(idx + '/evidence/'.length) : v
+  }
+  return v
+}
+
+async function resolveEvidenceUrls<T extends { file_url: string }>(
+  items: T[],
+  supabase: ReturnType<typeof createClient>
+): Promise<T[]> {
+  if (items.length === 0) return items
+  const paths = items.map(e => storagePathFromStored(e.file_url))
+  const { data: signedList } = await supabase.storage.from('evidence').createSignedUrls(paths, 3600)
+  const signedByPath: Record<string, string> = {}
+  signedList?.forEach(s => { if (s.signedUrl && s.path) signedByPath[s.path] = s.signedUrl })
+  return items.map((e, i) => ({ ...e, file_url: signedByPath[paths[i]] ?? e.file_url }))
+}
+
 export default function SafetyObservationDetailPage() {
   const router = useRouter()
   const params = useParams<{ id: string; observationId: string }>()
@@ -75,7 +97,7 @@ export default function SafetyObservationDetailPage() {
       setOrganisationId(proj?.organisation_id ?? null)
 
       const { data: evData } = await supabase.from('safety_observation_evidence').select('*').eq('observation_id', observationId).order('uploaded_at', { ascending: false })
-      setEvidence(evData ?? [])
+      setEvidence(await resolveEvidenceUrls(evData ?? [], supabase))
 
       if (data.swms_id) {
         const { data: s } = await supabase.from('swms').select('id, swms_number, title').eq('id', data.swms_id).single()
@@ -120,16 +142,15 @@ export default function SafetyObservationDetailPage() {
       const path = `safety-observations/${observationId}/${Date.now()}-${file.name}`
       const { error: upErr } = await supabase.storage.from('evidence').upload(path, file)
       if (upErr) { setError(upErr.message); continue }
-      const { data: pub } = supabase.storage.from('evidence').getPublicUrl(path)
       await supabase.from('safety_observation_evidence').insert({
         observation_id: observationId,
         file_name: file.name,
-        file_url: pub.publicUrl,
+        file_url: path,
         uploaded_by: user?.id ?? null,
       })
     }
     const { data: evData } = await supabase.from('safety_observation_evidence').select('*').eq('observation_id', observationId).order('uploaded_at', { ascending: false })
-    setEvidence(evData ?? [])
+    setEvidence(await resolveEvidenceUrls(evData ?? [], supabase))
     setUploading(false)
   }
 

@@ -5,21 +5,22 @@
 // having to navigate the full desktop app on a phone. Four destinations:
 //   - ITP Evidence: photo attaches to a specific ITP line item/activity,
 //     same as the existing desktop evidence upload (itp_activity_evidence).
-//   - Notice: attaches to an existing open notice, or raises a new one on
-//     the spot (notice_evidence).
-//   - Resourcing Docket: a photo of a delivery docket, invoice, or similar -
-//     tags an EXISTING materials or plant line already logged for today
-//     (site_captures.daily_material_id / daily_plant_id), so it shows up
-//     wherever that cost record already does (Variation/CE linking, cost
-//     reports). Can ALSO be tagged as ITP evidence in the same step, since
-//     one docket often proves both the delivery and a conformance point.
-//     Deliberately can't CREATE a new materials/plant line from here: the
+//   - Notice: attaches to an EXISTING open notice (RFI/EWN/NCR/CE/etc - CE
+//     covers variations). Raising a brand-new notice on the spot is
+//     deliberately not offered here - that's a bigger, more deliberate
+//     record than a quick site capture should force a decision on.
+//   - Safety: attaches to an existing open safety observation, or raises a
+//     new one on the spot (category + description + optional location) -
+//     that's a much lighter record than a notice, so the friction of
+//     creating one here is low and worth keeping for how time-sensitive
+//     hazard/near-miss reporting is.
+//   - Site Record: anything else worth a timestamped record against the
+//     day - optionally tagged as a Materials/Plant delivery docket for
+//     filtering later (site_captures, category column). This is
+//     deliberately NOT linked to a specific existing Resourcing line: the
 //     Resourcing page replaces the whole day's rows on save, so a row
 //     inserted here could be silently wiped (or orphaned from its photo)
-//     the next time someone saves from the desktop Resourcing page. Log
-//     the line there first, then come back and attach the photo.
-//   - Other: anything else worth a timestamped record against the day
-//     (site_captures with no resourcing/ITP tag).
+//     the next time someone saves from the desktop Resourcing page.
 //
 // After a successful upload, the page resets straight back to "take a
 // photo" so repeated use on site is fast.
@@ -30,19 +31,21 @@ import { createClient } from '@/lib/supabase/client'
 import { PageShell, PageHeader, Card, Button, Select, Textarea, Alert, colors } from '@/components/ui'
 import { queueFailedUpload, flushQueuedUploads, pendingUploadCount } from '@/lib/offlineCaptureQueue'
 
-const NOTICE_TYPES = [
-  { value: 'RFI', label: 'RFI - Request for Information' },
-  { value: 'EWN', label: 'EWN - Early Warning Notice' },
-  { value: 'NCR', label: 'NCR - Non-Conformance Report' },
-  { value: 'DCR', label: 'DCR - Design Change Request' },
-  { value: 'DCN', label: 'DCN - Design Change Notice' },
-  { value: 'UPC', label: 'UPC - Unforeseen Physical Condition' },
-  { value: 'CE', label: 'CE - Compensation Event' },
-  { value: 'Custom', label: 'Custom' },
+const SAFETY_CATEGORIES = [
+  { value: 'Hazard', label: 'Hazard' },
+  { value: 'Near Miss', label: 'Near Miss' },
+  { value: 'Unsafe Act', label: 'Unsafe Act' },
+  { value: 'Unsafe Condition', label: 'Unsafe Condition' },
+  { value: 'Positive Observation', label: 'Positive Observation' },
 ]
 
-type Destination = '' | 'itp' | 'notice' | 'resourcing' | 'other'
-type ResourcingKind = '' | 'material' | 'plant'
+const SITE_RECORD_CATEGORIES = [
+  { value: '', label: 'General / other' },
+  { value: 'materials', label: 'Materials delivery' },
+  { value: 'plant', label: 'Plant delivery' },
+]
+
+type Destination = '' | 'itp' | 'notice' | 'safety' | 'site'
 
 interface Option { id: string; label: string }
 
@@ -64,33 +67,34 @@ export default function CapturePage() {
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
 
-  // Always resolved once a photo's destination needs it - every capture is
+  // Always resolved once a photo's destination needs it - Site Record is
   // day-scoped via today's pre-start.
   const [prestartChecked, setPrestartChecked] = useState(false)
   const [todaysPrestartId, setTodaysPrestartId] = useState<string | null>(null)
 
-  // ITP evidence (also used as the optional second tag from 'resourcing')
+  // ITP evidence
   const [itps, setItps] = useState<Option[]>([])
   const [itpsLoaded, setItpsLoaded] = useState(false)
   const [selectedItpId, setSelectedItpId] = useState('')
   const [activities, setActivities] = useState<Option[]>([])
   const [selectedActivityId, setSelectedActivityId] = useState('')
-  const [alsoTagItp, setAlsoTagItp] = useState(false)
 
-  // Notice destination
+  // Notice destination (existing only)
   const [openNotices, setOpenNotices] = useState<Option[]>([])
   const [noticesLoaded, setNoticesLoaded] = useState(false)
   const [selectedNoticeId, setSelectedNoticeId] = useState('')
-  const [raisingNewNotice, setRaisingNewNotice] = useState(false)
-  const [newNoticeType, setNewNoticeType] = useState('NCR')
-  const [newNoticeTitle, setNewNoticeTitle] = useState('')
 
-  // Resourcing Docket destination
-  const [todaysAllocationId, setTodaysAllocationId] = useState<string | null>(null)
-  const [resourcingKind, setResourcingKind] = useState<ResourcingKind>('')
-  const [materialLines, setMaterialLines] = useState<Option[]>([])
-  const [plantLines, setPlantLines] = useState<Option[]>([])
-  const [selectedResourcingId, setSelectedResourcingId] = useState('')
+  // Safety destination
+  const [openObservations, setOpenObservations] = useState<Option[]>([])
+  const [observationsLoaded, setObservationsLoaded] = useState(false)
+  const [selectedObservationId, setSelectedObservationId] = useState('')
+  const [raisingNewObservation, setRaisingNewObservation] = useState(false)
+  const [newObsCategory, setNewObsCategory] = useState('Hazard')
+  const [newObsDescription, setNewObsDescription] = useState('')
+  const [newObsLocation, setNewObsLocation] = useState('')
+
+  // Site Record destination
+  const [siteRecordCategory, setSiteRecordCategory] = useState('')
 
   const [pendingCount, setPendingCount] = useState(0)
 
@@ -119,12 +123,13 @@ export default function CapturePage() {
     setSelectedItpId('')
     setActivities([])
     setSelectedActivityId('')
-    setAlsoTagItp(false)
     setSelectedNoticeId('')
-    setRaisingNewNotice(false)
-    setNewNoticeTitle('')
-    setResourcingKind('')
-    setSelectedResourcingId('')
+    setSelectedObservationId('')
+    setRaisingNewObservation(false)
+    setNewObsCategory('Hazard')
+    setNewObsDescription('')
+    setNewObsLocation('')
+    setSiteRecordCategory('')
     setError('')
   }
 
@@ -161,17 +166,18 @@ export default function CapturePage() {
   async function onSelectDestination(dest: Destination) {
     setDestination(dest)
     setError('')
-    await ensureTodaysPrestart()
     if (dest === 'itp') await loadItps()
     if (dest === 'notice' && !noticesLoaded) {
       const { data } = await supabase.from('notices').select('id, notice_number, type, title').eq('project_id', projectId).neq('status', 'closed').order('raised_at', { ascending: false })
       setOpenNotices((data ?? []).map((n: any) => ({ id: n.id, label: `${n.notice_number} (${n.type}) - ${n.title}` })))
       setNoticesLoaded(true)
     }
-    if (dest === 'resourcing') {
-      const { data: allocation } = await supabase.from('daily_allocations').select('id').eq('project_id', projectId).eq('date', todayIso()).maybeSingle()
-      setTodaysAllocationId(allocation?.id ?? null)
+    if (dest === 'safety' && !observationsLoaded) {
+      const { data } = await supabase.from('safety_observations').select('id, observation_number, category, description').eq('project_id', projectId).eq('status', 'open').order('raised_at', { ascending: false })
+      setOpenObservations((data ?? []).map((o: any) => ({ id: o.id, label: `${o.observation_number} (${o.category}) - ${o.description ?? ''}` })))
+      setObservationsLoaded(true)
     }
+    if (dest === 'site') await ensureTodaysPrestart()
   }
 
   async function onSelectItp(itpId: string) {
@@ -180,20 +186,6 @@ export default function CapturePage() {
     if (!itpId) { setActivities([]); return }
     const { data } = await supabase.from('itp_activities').select('id, activity_number, description').eq('itp_id', itpId).order('sort_order')
     setActivities((data ?? []).map((a: any) => ({ id: a.id, label: `${a.activity_number} - ${a.description}` })))
-  }
-
-  async function onSelectResourcingKind(kind: ResourcingKind) {
-    setResourcingKind(kind)
-    setSelectedResourcingId('')
-    if (!todaysAllocationId) return
-    if (kind === 'material' && materialLines.length === 0) {
-      const { data } = await supabase.from('daily_materials').select('id, material_name').eq('allocation_id', todaysAllocationId)
-      setMaterialLines((data ?? []).map((m: any) => ({ id: m.id, label: m.material_name })))
-    }
-    if (kind === 'plant' && plantLines.length === 0) {
-      const { data } = await supabase.from('daily_plant').select('id, description').eq('allocation_id', todaysAllocationId)
-      setPlantLines((data ?? []).map((p: any) => ({ id: p.id, label: p.description })))
-    }
   }
 
   async function uploadToStorage(path: string): Promise<{ ok: true } | { ok: false }> {
@@ -232,55 +224,72 @@ export default function CapturePage() {
     }
 
     if (destination === 'notice') {
+      if (!selectedNoticeId) { setError('Pick an open notice.'); return }
       setUploading(true)
-      let noticeId = selectedNoticeId
-      if (raisingNewNotice) {
-        if (!newNoticeTitle.trim()) { setError('Give the new notice a short title.'); setUploading(false); return }
-        const { data: noticeNumber, error: numError } = await supabase.rpc('next_notice_number', { p_project_id: projectId, p_type: newNoticeType })
-        if (numError) { setError(numError.message); setUploading(false); return }
-        const { data: notice, error: insError } = await supabase.from('notices').insert({
-          project_id: projectId, type: newNoticeType, notice_number: noticeNumber, title: newNoticeTitle,
-          status: 'open', raised_by: user?.id ?? null, raised_by_email: user?.email ?? null,
-        }).select('id').single()
-        if (insError) { setError(insError.message); setUploading(false); return }
-        noticeId = notice.id
-      }
-      if (!noticeId) { setError('Pick an existing notice or raise a new one.'); setUploading(false); return }
-      const path = `notices/${noticeId}/${Date.now()}-${photoFile.name}`
+      const path = `notices/${selectedNoticeId}/${Date.now()}-${photoFile.name}`
       const result = await uploadToStorage(path)
       if (!result.ok) {
-        await queueFailedUpload({ kind: 'notice', noticeId, fileName: photoFile.name, caption, file: photoFile })
+        await queueFailedUpload({ kind: 'notice', noticeId: selectedNoticeId, fileName: photoFile.name, caption, file: photoFile })
         await refreshPendingCount()
         setUploading(false)
         setSuccessMessage("No signal - saved on this phone and will upload automatically once you're back in range.")
         resetForNextCapture()
         return
       }
-      const { data: pub } = supabase.storage.from('evidence').getPublicUrl(path)
       const { data: inserted, error: insErr } = await supabase.from('notice_evidence')
-        .insert({ notice_id: noticeId, file_name: photoFile.name, file_url: pub.publicUrl, uploaded_by: user?.id ?? null })
+        .insert({ notice_id: selectedNoticeId, file_name: photoFile.name, file_url: path, uploaded_by: user?.id ?? null })
         .select('id').single()
       if (insErr) { setError(insErr.message); setUploading(false); return }
       if (caption && inserted) await supabase.from('notice_evidence').update({ caption }).eq('id', inserted.id)
       setUploading(false)
-      setSuccessMessage(raisingNewNotice ? 'New notice raised and photo attached.' : 'Saved against the notice.')
+      setSuccessMessage('Saved against the notice.')
       resetForNextCapture()
       return
     }
 
-    if (destination === 'resourcing' || destination === 'other') {
+    if (destination === 'safety') {
+      setUploading(true)
+      let observationId = selectedObservationId
+      if (raisingNewObservation) {
+        if (!newObsDescription.trim()) { setError('Describe what was observed.'); setUploading(false); return }
+        const { data: observationNumber, error: numError } = await supabase.rpc('next_observation_number', { p_project_id: projectId })
+        if (numError) { setError(numError.message); setUploading(false); return }
+        const { data: observation, error: insError } = await supabase.from('safety_observations').insert({
+          project_id: projectId, observation_number: observationNumber, category: newObsCategory,
+          description: newObsDescription, location: newObsLocation || null,
+          status: 'open', raised_by: user?.id ?? null, raised_by_email: user?.email ?? null,
+        }).select('id').single()
+        if (insError) { setError(insError.message); setUploading(false); return }
+        observationId = observation.id
+      }
+      if (!observationId) { setError('Pick an existing safety observation or raise a new one.'); setUploading(false); return }
+      const path = `safety-observations/${observationId}/${Date.now()}-${photoFile.name}`
+      const result = await uploadToStorage(path)
+      if (!result.ok) {
+        await queueFailedUpload({ kind: 'safety', observationId, fileName: photoFile.name, caption, file: photoFile })
+        await refreshPendingCount()
+        setUploading(false)
+        setSuccessMessage("No signal - saved on this phone and will upload automatically once you're back in range.")
+        resetForNextCapture()
+        return
+      }
+      const { error: insErr } = await supabase.from('safety_observation_evidence')
+        .insert({ observation_id: observationId, file_name: photoFile.name, file_url: path, uploaded_by: user?.id ?? null })
+      if (insErr) { setError(insErr.message); setUploading(false); return }
+      setUploading(false)
+      setSuccessMessage(raisingNewObservation ? 'New safety observation raised and photo attached.' : 'Saved against the safety observation.')
+      resetForNextCapture()
+      return
+    }
+
+    if (destination === 'site') {
       if (!todaysPrestartId) { setError('No pre-start logged for today yet - create one first, then come back and attach this photo.'); return }
-      if (destination === 'resourcing' && resourcingKind && !selectedResourcingId) { setError('Pick which materials or plant line this belongs to.'); return }
-      if (destination === 'resourcing' && alsoTagItp && !selectedActivityId) { setError('Pick the ITP line item this also evidences, or turn that off.'); return }
       setUploading(true)
       const path = `prestart/${todaysPrestartId}/${Date.now()}-${photoFile.name}`
       const result = await uploadToStorage(path)
       if (!result.ok) {
         await queueFailedUpload({
-          kind: 'site', prestartId: todaysPrestartId,
-          dailyMaterialId: destination === 'resourcing' && resourcingKind === 'material' ? selectedResourcingId : null,
-          dailyPlantId: destination === 'resourcing' && resourcingKind === 'plant' ? selectedResourcingId : null,
-          itpActivityId: destination === 'resourcing' && alsoTagItp ? selectedActivityId : null,
+          kind: 'site', prestartId: todaysPrestartId, category: siteRecordCategory || null,
           fileName: photoFile.name, caption, file: photoFile,
         })
         await refreshPendingCount()
@@ -291,9 +300,7 @@ export default function CapturePage() {
       }
       const { error: insErr } = await supabase.from('site_captures').insert({
         prestart_id: todaysPrestartId,
-        daily_material_id: destination === 'resourcing' && resourcingKind === 'material' ? selectedResourcingId : null,
-        daily_plant_id: destination === 'resourcing' && resourcingKind === 'plant' ? selectedResourcingId : null,
-        itp_activity_id: destination === 'resourcing' && alsoTagItp ? selectedActivityId : null,
+        category: siteRecordCategory || null,
         file_name: photoFile.name,
         storage_path: path,
         caption: caption || null,
@@ -301,7 +308,7 @@ export default function CapturePage() {
       })
       if (insErr) { setError(insErr.message); setUploading(false); return }
       setUploading(false)
-      setSuccessMessage(destination === 'resourcing' ? 'Saved against the Resourcing line.' : "Saved against today's pre-start.")
+      setSuccessMessage("Saved against today's pre-start.")
       resetForNextCapture()
       return
     }
@@ -347,7 +354,7 @@ export default function CapturePage() {
                 Take Photo
               </Button>
               <span style={{ fontSize: 13, color: colors.textMuted, textAlign: 'center' }}>
-                ITP evidence, concrete test photos, delivery dockets/invoices, or anything else worth a record on site.
+                ITP evidence, concrete test photos, safety hazards, delivery dockets, or anything else worth a record on site.
               </span>
             </div>
           </Card>
@@ -362,8 +369,8 @@ export default function CapturePage() {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                     <button style={destinationButtonStyle()} onClick={() => onSelectDestination('itp')}>ITP Evidence</button>
                     <button style={destinationButtonStyle()} onClick={() => onSelectDestination('notice')}>Notice</button>
-                    <button style={destinationButtonStyle()} onClick={() => onSelectDestination('resourcing')}>Resourcing Docket</button>
-                    <button style={destinationButtonStyle()} onClick={() => onSelectDestination('other')}>Other Site Photo</button>
+                    <button style={destinationButtonStyle()} onClick={() => onSelectDestination('safety')}>Safety</button>
+                    <button style={destinationButtonStyle()} onClick={() => onSelectDestination('site')}>Site Record</button>
                   </div>
                   <Button variant="secondary" onClick={resetForNextCapture}>Retake Photo</Button>
                 </>
@@ -381,67 +388,38 @@ export default function CapturePage() {
 
               {destination === 'notice' && (
                 <>
-                  {!raisingNewNotice ? (
-                    <>
-                      <Select label="Notice" value={selectedNoticeId} onChange={setSelectedNoticeId} options={[{ value: '', label: 'Select an open notice...' }, ...openNotices.map(n => ({ value: n.id, label: n.label }))]} />
-                      <Button variant="secondary" onClick={() => setRaisingNewNotice(true)}>Raise a New Notice Instead</Button>
-                    </>
-                  ) : (
-                    <>
-                      <Select label="Notice Type" value={newNoticeType} onChange={setNewNoticeType} options={NOTICE_TYPES} />
-                      <Textarea label="Title" rows={2} value={newNoticeTitle} onChange={setNewNoticeTitle} placeholder="Short summary of the issue" />
-                      <Button variant="secondary" onClick={() => setRaisingNewNotice(false)}>Pick an Existing Notice Instead</Button>
-                    </>
-                  )}
+                  <Select label="Notice" value={selectedNoticeId} onChange={setSelectedNoticeId} options={[{ value: '', label: 'Select an open notice...' }, ...openNotices.map(n => ({ value: n.id, label: n.label }))]} />
                   <Textarea label="Caption (optional)" rows={2} value={caption} onChange={setCaption} placeholder="What is this a photo of?" />
                 </>
               )}
 
-              {destination === 'resourcing' && (
+              {destination === 'safety' && (
                 <>
-                  {!todaysAllocationId ? (
-                    <Alert variant="warning">No Resourcing entries logged for today yet. Log the materials/plant line on the Resourcing page first, then come back and attach this photo - or save it as "Other Site Photo" for now.</Alert>
+                  {!raisingNewObservation ? (
+                    <>
+                      <Select label="Safety Observation" value={selectedObservationId} onChange={setSelectedObservationId} options={[{ value: '', label: 'Select an open observation...' }, ...openObservations.map(o => ({ value: o.id, label: o.label }))]} />
+                      <Button variant="secondary" onClick={() => setRaisingNewObservation(true)}>Raise a New Observation Instead</Button>
+                    </>
                   ) : (
                     <>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                        <button style={{ ...destinationButtonStyle(), borderColor: resourcingKind === 'material' ? colors.accentInk : colors.border, background: resourcingKind === 'material' ? colors.accentSoft : colors.surface }} onClick={() => onSelectResourcingKind('material')}>Materials</button>
-                        <button style={{ ...destinationButtonStyle(), borderColor: resourcingKind === 'plant' ? colors.accentInk : colors.border, background: resourcingKind === 'plant' ? colors.accentSoft : colors.surface }} onClick={() => onSelectResourcingKind('plant')}>Plant</button>
-                      </div>
-                      {resourcingKind === 'material' && (
-                        materialLines.length > 0
-                          ? <Select label="Materials line" value={selectedResourcingId} onChange={setSelectedResourcingId} options={[{ value: '', label: 'Select a line...' }, ...materialLines.map(m => ({ value: m.id, label: m.label }))]} />
-                          : <Alert variant="warning">No materials logged for today yet.</Alert>
-                      )}
-                      {resourcingKind === 'plant' && (
-                        plantLines.length > 0
-                          ? <Select label="Plant line" value={selectedResourcingId} onChange={setSelectedResourcingId} options={[{ value: '', label: 'Select a line...' }, ...plantLines.map(p => ({ value: p.id, label: p.label }))]} />
-                          : <Alert variant="warning">No plant logged for today yet.</Alert>
-                      )}
-                      {resourcingKind && selectedResourcingId && (
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: colors.textSecondary }}>
-                          <input type="checkbox" checked={alsoTagItp} onChange={e => { setAlsoTagItp(e.target.checked); if (e.target.checked) loadItps() }} />
-                          Also file this as ITP evidence
-                        </label>
-                      )}
-                      {alsoTagItp && (
-                        <>
-                          <Select label="ITP" value={selectedItpId} onChange={onSelectItp} options={[{ value: '', label: 'Select an ITP...' }, ...itps.map(i => ({ value: i.id, label: i.label }))]} />
-                          {selectedItpId && (
-                            <Select label="Line Item / Activity" value={selectedActivityId} onChange={setSelectedActivityId} options={[{ value: '', label: 'Select a line item...' }, ...activities.map(a => ({ value: a.id, label: a.label }))]} />
-                          )}
-                        </>
-                      )}
+                      <Select label="Category" value={newObsCategory} onChange={setNewObsCategory} options={SAFETY_CATEGORIES} />
+                      <Textarea label="Description" rows={2} value={newObsDescription} onChange={setNewObsDescription} placeholder="What did you see?" />
+                      <Textarea label="Location (optional)" rows={1} value={newObsLocation} onChange={setNewObsLocation} placeholder="Where on site?" />
+                      <Button variant="secondary" onClick={() => setRaisingNewObservation(false)}>Pick an Existing Observation Instead</Button>
                     </>
                   )}
-                  <Textarea label="What is this? (supplier, item, docket/invoice number)" rows={2} value={caption} onChange={setCaption} placeholder="e.g. Placemakers - 20x reo bar - docket #4821" />
+                  <Textarea label="Photo caption (optional)" rows={2} value={caption} onChange={setCaption} placeholder="What is this a photo of?" />
                 </>
               )}
 
-              {destination === 'other' && (
+              {destination === 'site' && (
                 !todaysPrestartId ? (
                   <Alert variant="warning">No pre-start logged for today yet - log one first, then come back and attach this photo.</Alert>
                 ) : (
-                  <Textarea label="Caption" rows={2} value={caption} onChange={setCaption} placeholder="What is this a photo of?" />
+                  <>
+                    <Select label="Category (optional)" value={siteRecordCategory} onChange={setSiteRecordCategory} options={SITE_RECORD_CATEGORIES} />
+                    <Textarea label="Caption" rows={2} value={caption} onChange={setCaption} placeholder="e.g. Placemakers - 20x reo bar - docket #4821" />
+                  </>
                 )
               )}
 

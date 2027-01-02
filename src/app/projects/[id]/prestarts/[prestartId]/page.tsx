@@ -37,13 +37,8 @@ interface SiteCapture {
   id: string
   storage_path: string
   caption: string | null
+  category: string | null
   uploaded_at: string
-  daily_material_id: string | null
-  daily_plant_id: string | null
-  itp_activity_id: string | null
-  daily_materials: { material_name: string } | null
-  daily_plant: { description: string } | null
-  itp_activities: { activity_number: string; description: string; itps: { itp_number: string } | null } | null
   url?: string
 }
 
@@ -112,12 +107,14 @@ export default function PrestartDetailPage() {
         .eq('prestart_id', prestartId)
       setSwmsList(((swmsLinks ?? []) as any[]).map(row => row.swms).filter(Boolean))
 
-      // Photos taken against this day from the mobile Site Capture page -
-      // delivery dockets/resourcing evidence and general site photos, plus
-      // whatever Resourcing line or ITP activity each was tagged to.
+      // Photos taken against this day from the mobile Site Capture page's
+      // "Site Record" path - delivery dockets and general site photos.
+      // Photos tagged to an ITP line item, a notice, or a safety observation
+      // from Capture are filed straight into those tables/pages instead, so
+      // they don't appear here.
       const { data: captureData } = await supabase
         .from('site_captures')
-        .select('id, storage_path, caption, uploaded_at, daily_material_id, daily_plant_id, itp_activity_id, daily_materials(material_name), daily_plant(description), itp_activities(activity_number, description, itps(itp_number))')
+        .select('id, storage_path, caption, category, uploaded_at')
         .eq('prestart_id', prestartId)
         .order('uploaded_at', { ascending: false })
       const captures = ((captureData ?? []) as any[]) as SiteCapture[]
@@ -395,12 +392,10 @@ export default function PrestartDetailPage() {
               <div style={labelStyle}>Site Captures</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 12 }}>
                 {siteCaptures.map(c => {
-                  const tag = c.itp_activities
-                    ? `ITP ${c.itp_activities.itps?.itp_number ?? ''} - ${c.itp_activities.activity_number}`
-                    : c.daily_materials
-                    ? `Materials: ${c.daily_materials.material_name}`
-                    : c.daily_plant
-                    ? `Plant: ${c.daily_plant.description}`
+                  const tag = c.category === 'materials'
+                    ? 'Materials delivery'
+                    : c.category === 'plant'
+                    ? 'Plant delivery'
                     : 'Site photo'
                   return (
                     <a key={c.id} href={c.url} target="_blank" rel="noopener noreferrer" style={{ display: 'block' }}>

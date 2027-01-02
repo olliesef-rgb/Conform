@@ -34,6 +34,28 @@ interface NoticeEvidence {
   caption: string | null
 }
 
+// evidence bucket is private; older rows may have a stored public-format URL rather than
+// a bare storage path - extract the path portion so we can always resolve a signed URL.
+function storagePathFromStored(v: string) {
+  if (v.startsWith('http')) {
+    const idx = v.indexOf('/evidence/')
+    return idx >= 0 ? v.slice(idx + '/evidence/'.length) : v
+  }
+  return v
+}
+
+async function resolveEvidenceUrls<T extends { file_url: string }>(
+  items: T[],
+  supabase: ReturnType<typeof createClient>
+): Promise<T[]> {
+  if (items.length === 0) return items
+  const paths = items.map(e => storagePathFromStored(e.file_url))
+  const { data: signedList } = await supabase.storage.from('evidence').createSignedUrls(paths, 3600)
+  const signedByPath: Record<string, string> = {}
+  signedList?.forEach(s => { if (s.signedUrl && s.path) signedByPath[s.path] = s.signedUrl })
+  return items.map((e, i) => ({ ...e, file_url: signedByPath[paths[i]] ?? e.file_url }))
+}
+
 const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
   open: { bg: '#FBDADA', text: '#B3261E' },
   pending_response: { bg: '#FFF3C4', text: '#8A6300' },
@@ -100,7 +122,7 @@ export default function NoticeDetailPage() {
       }
 
       const { data: evData } = await supabase.from('notice_evidence').select('*').eq('notice_id', noticeId).order('uploaded_at', { ascending: false })
-      setEvidence(evData ?? [])
+      setEvidence(await resolveEvidenceUrls(evData ?? [], supabase))
 
       const [{ data: linkedLabour }, { data: linkedPlant }, { data: linkedMaterials }] = await Promise.all([
         supabase.from('daily_labour').select('person_name, company, hours, rate').eq('notice_id', noticeId),
@@ -177,11 +199,10 @@ export default function NoticeDetailPage() {
       const path = `notices/${noticeId}/${Date.now()}-${file.name}`
       const { error: upErr } = await supabase.storage.from('evidence').upload(path, file)
       if (upErr) { setError(upErr.message); continue }
-      const { data: pub } = supabase.storage.from('evidence').getPublicUrl(path)
       const { data: insertedEv } = await supabase.from('notice_evidence').insert({
         notice_id: noticeId,
         file_name: file.name,
-        file_url: pub.publicUrl,
+        file_url: path,
         uploaded_by: user?.id ?? null,
       }).select('id').single()
       const caption = window.prompt('What is this a photo of? (optional - helps tell similar photos apart)')
@@ -190,7 +211,7 @@ export default function NoticeDetailPage() {
       }
     }
     const { data: evData } = await supabase.from('notice_evidence').select('*').eq('notice_id', noticeId).order('uploaded_at', { ascending: false })
-    setEvidence(evData ?? [])
+    setEvidence(await resolveEvidenceUrls(evData ?? [], supabase))
     setUploading(false)
   }
 
