@@ -5,7 +5,7 @@ import { useRouter, useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import {
   PageShell, PageHeader, Card, Button, Badge, Icon,
-  EmptyState, SkeletonCard, colors
+  EmptyState, SkeletonCard, colors, Alert
 } from '@/components/ui'
 
 interface Lot {
@@ -24,14 +24,22 @@ export default function LotsPage() {
   const supabase = createClient()
   const [lots, setLots] = useState<Lot[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
     async function load() {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('lots')
         .select('*')
         .eq('project_id', projectId)
         .order('created_at', { ascending: false })
+      if (error) {
+        // A failed fetch used to fall through to lots = [], showing "No lots
+        // yet" exactly like a genuinely empty project - indistinguishable.
+        setLoadError(error.message)
+        setLoading(false)
+        return
+      }
       setLots(data ?? [])
       setLoading(false)
     }
@@ -49,7 +57,9 @@ export default function LotsPage() {
       />
 
       <div style={{ padding: '32px' }}>
-        {loading ? (
+        {loadError ? (
+          <Alert variant="error">Couldn't load lots: {loadError}</Alert>
+        ) : loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {[1, 2, 3].map(i => <SkeletonCard key={i} />)}
           </div>

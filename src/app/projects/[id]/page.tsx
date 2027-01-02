@@ -94,10 +94,11 @@ export default function ProjectPage() {
   const [startDateInput, setStartDateInput] = useState('')
   const [endDateInput, setEndDateInput] = useState('')
   const [savingDates, setSavingDates] = useState(false)
+  const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
     async function load() {
-      const [{ data: proj }, { data: itpData }, { data: swmsData }, { data: lotData }, { data: noticeData }, { data: obsData }] = await Promise.all([
+      const [{ data: proj, error: projError }, { data: itpData }, { data: swmsData }, { data: lotData }, { data: noticeData }, { data: obsData }] = await Promise.all([
         supabase.from('projects').select('*').eq('id', id).single(),
         supabase.from('itps').select('*').eq('project_id', id).order('created_at', { ascending: false }),
         supabase.from('swms').select('*').eq('project_id', id).order('created_at', { ascending: false }),
@@ -105,6 +106,16 @@ export default function ProjectPage() {
         supabase.from('notices').select('id, type, status, notice_number, title').eq('project_id', id),
         supabase.from('safety_observations').select('id, category, status, observation_number').eq('project_id', id),
       ])
+      // .single() returns PGRST116 when the row genuinely doesn't exist (or
+      // RLS hides it) - that's the existing "Project not found" message below.
+      // Any other error is a real fetch failure and deserves its own message
+      // instead of being folded into "doesn't exist / no access", which was
+      // actively misleading about what went wrong.
+      if (projError && projError.code !== 'PGRST116') {
+        setLoadError(projError.message)
+        setLoading(false)
+        return
+      }
       setProject(proj)
       setItps(itpData ?? [])
       setSwms(swmsData ?? [])
@@ -155,6 +166,16 @@ export default function ProjectPage() {
         <PageHeader title="Loading..." breadcrumbs={[{ label: 'Projects', href: '/dashboard' }, { label: '...' }]} />
         <div style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {[1, 2, 3].map(i => <SkeletonCard key={i} />)}
+        </div>
+      </PageShell>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <PageShell>
+        <div style={{ padding: 32 }}>
+          <Card><EmptyState icon={'\u26A0\uFE0F'} title="Couldn't load this project" description={loadError} action={<Button onClick={() => router.push('/dashboard')}>Back to Projects</Button>} /></Card>
         </div>
       </PageShell>
     )

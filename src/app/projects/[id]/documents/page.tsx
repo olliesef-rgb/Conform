@@ -54,6 +54,13 @@ export default function DocumentsPage() {
     setLoading(true)
     const res = await fetch(`/api/projects/${projectId}/documents/upload`)
     const data = await res.json()
+    if (!res.ok) {
+      // A failed fetch used to fall through to documents = [], showing "No
+      // documents yet" exactly as if the project genuinely had none.
+      setError(data.error || 'Failed to load documents')
+      setLoading(false)
+      return
+    }
     setDocuments(data.documents ?? [])
     setLoading(false)
   }

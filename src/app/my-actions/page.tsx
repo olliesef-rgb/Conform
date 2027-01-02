@@ -34,6 +34,13 @@ export default function MyActionsPage() {
         supabase.from('safety_observations').select('id, project_id, observation_number, category, status').eq('assigned_to', user.id),
       ])
 
+      // Supabase queries resolve with { data: null, error } rather than
+      // throwing, so the load().catch() below never sees a real query
+      // failure - every row silently defaulted to [] and the page showed
+      // "You're all caught up!" indistinguishable from actually having none.
+      const queryError = itpsRes.error || noticesRes.error || obsRes.error
+      if (queryError) { setError(queryError.message); setLoading(false); return }
+
       const projectIds = new Set<string>()
       ;(itpsRes.data ?? []).forEach(r => projectIds.add(r.project_id))
       ;(noticesRes.data ?? []).forEach(r => projectIds.add(r.project_id))

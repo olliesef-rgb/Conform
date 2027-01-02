@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { fetchAllRows } from '@/lib/supabase/fetchAll'
 import {
   PageShell, PageHeader, Card, CardHeader, CardBody, Button, Badge, StatCard,
-  EmptyState, SkeletonCard, colors, Icon
+  EmptyState, SkeletonCard, colors, Icon, Alert
 } from '@/components/ui'
 
 interface Project {
@@ -39,13 +39,22 @@ export default function Dashboard() {
   const [statsByProject, setStatsByProject] = useState<Record<string, ProjectStats>>({})
   const [loading, setLoading] = useState(true)
   const [user, setUser] = useState<any>(null)
+  const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
     async function load() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.push('/auth/login'); return }
       setUser(user)
-      const { data } = await supabase.from('projects').select('*').order('created_at', { ascending: false })
+      const { data, error: projectsError } = await supabase.from('projects').select('*').order('created_at', { ascending: false })
+      if (projectsError) {
+        // A failed fetch used to fall through to projectsData = [], which
+        // renders identically to "you genuinely have no projects yet" -
+        // indistinguishable and easy to miss. Surface it instead.
+        setLoadError(projectsError.message)
+        setLoading(false)
+        return
+      }
       const projectsData = data ?? []
       setProjects(projectsData)
 
@@ -206,7 +215,9 @@ export default function Dashboard() {
         )}
 
         {/* Projects list */}
-        {loading ? (
+        {loadError ? (
+          <Alert variant="error">Couldn't load your projects: {loadError}</Alert>
+        ) : loading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {[1, 2, 3].map(i => <SkeletonCard key={i} />)}
           </div>
