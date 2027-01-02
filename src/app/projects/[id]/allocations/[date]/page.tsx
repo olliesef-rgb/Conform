@@ -42,15 +42,18 @@ export default function DailyAllocationPage() {
   async function load() {
     setLoading(true)
 
+    // Used to take only the single most recent pre-start for the day
+    // (.limit(1)), so a second same-day pre-start (e.g. a second shaft
+    // running its own pre-start) never contributed its planned works or
+    // crew/plant here at all. Now pulls every pre-start for the day and
+    // merges them.
     const { data: prestarts } = await supabase
       .from('prestarts')
       .select('id, planned_works, crew')
       .eq('project_id', projectId)
       .eq('date', date)
       .order('created_at', { ascending: false })
-      .limit(1)
-    const prestart = prestarts?.[0] ?? null
-    setPrestartNote(prestart?.planned_works ?? '')
+    setPrestartNote((prestarts ?? []).map(p => p.planned_works).filter(Boolean).join('\n\n'))
 
     // Case-insensitive on type ('ce' vs 'CE' have both been seen in the data)
     // and excluding only 'closed' (not just matching 'open') so a CE that's
@@ -110,11 +113,15 @@ export default function DailyAllocationPage() {
     })
     setCompanySuggestions(map)
 
-    // pre-fill from the pre-start's structured labour/plant lists (preferred) if nothing's been entered yet for this day
-    if (!haveExistingRows && prestart?.id) {
+    // pre-fill from every same-day pre-start's structured labour/plant lists
+    // (preferred) if nothing's been entered yet for this day - merged across
+    // all of them, not just the most recent, so a second same-day pre-start
+    // (e.g. a second shaft) still contributes its crew/plant here.
+    const prestartIds = (prestarts ?? []).map(p => p.id)
+    if (!haveExistingRows && prestartIds.length > 0) {
       const [{ data: prestartLabour }, { data: prestartPlant }] = await Promise.all([
-        supabase.from('prestart_labour').select('*').eq('prestart_id', prestart.id).order('sort_order'),
-        supabase.from('prestart_plant').select('*').eq('prestart_id', prestart.id).order('sort_order'),
+        supabase.from('prestart_labour').select('*').in('prestart_id', prestartIds).order('sort_order'),
+        supabase.from('prestart_plant').select('*').in('prestart_id', prestartIds).order('sort_order'),
       ])
 
       if (prestartLabour && prestartLabour.length > 0) {
@@ -122,8 +129,9 @@ export default function DailyAllocationPage() {
           person_name: r.person_name ?? '', company: r.company ?? '',
           is_subcontractor: r.is_subcontractor, role: r.role ?? '', hours: '', rate: '',
         })))
-      } else if (prestart?.crew) {
-        // fallback for older pre-starts saved before crew/plant were structured - one name per line, free text
+      } else if ((prestarts ?? []).some(p => p.crew)) {
+        // fallback for older pre-starts saved before crew/plant were structured - one name per line, free text.
+        // Merge across every same-day pre-start, not just the most recent one.
         const nameCompany: Record<string, { company: string; is_subcontractor: boolean | null }> = {}
         ;(pastLabour ?? []).forEach((r: any) => {
           if (r.person_name) {
@@ -133,7 +141,10 @@ export default function DailyAllocationPage() {
             }
           }
         })
-        const crewLines = prestart.crew.split('\n').map((l: string) => l.trim()).filter(Boolean)
+        const crewLines = (prestarts ?? [])
+          .flatMap(p => (p.crew ?? '').split('\n'))
+          .map((l: string) => l.trim())
+          .filter(Boolean)
         if (crewLines.length) {
           setLabour(crewLines.map((name: string) => {
             const known = nameCompany[name.toLowerCase()]

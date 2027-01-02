@@ -146,8 +146,11 @@ export default function SWMSDetailPage() {
     async function load() {
       setLoading(true)
 
+      // Same fix as the ITP detail page: require the record's project_id to
+      // match the URL's project, so a stale/mismatched link can't silently
+      // show a SWMS that belongs to a different project within the org.
       const { data: swmsData, error: swmsErr } = await supabase
-        .from('swms').select('*').eq('id', swmsId).single()
+        .from('swms').select('*').eq('id', swmsId).eq('project_id', projectId).single()
 
       if (swmsErr || !swmsData) { setError('SWMS not found.'); setLoading(false); return }
       setSwms(swmsData)

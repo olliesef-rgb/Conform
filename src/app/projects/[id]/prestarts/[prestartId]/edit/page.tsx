@@ -107,7 +107,10 @@ export default function EditPrestartPage() {
       const { data: swmsData } = await supabase.from('swms').select('id, swms_number, title').eq('project_id', projectId).order('created_at', { ascending: false })
       setSwmsOptions(swmsData ?? [])
 
-      const { data: src } = await supabase.from('prestarts').select('*').eq('id', prestartId).single()
+      // Same fix as the other record detail pages: require project_id to
+      // match the URL's project, so a stale/mismatched link can't silently
+      // open a pre-start edit form for a different project within the org.
+      const { data: src } = await supabase.from('prestarts').select('*').eq('id', prestartId).eq('project_id', projectId).single()
       if (!src) { setLoading(false); return }
 
       setDate(src.date ?? '')

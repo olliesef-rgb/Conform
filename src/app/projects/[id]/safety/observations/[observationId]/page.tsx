@@ -58,7 +58,10 @@ export default function SafetyObservationDetailPage() {
 
   useEffect(() => {
     async function load() {
-      const { data } = await supabase.from('safety_observations').select('*').eq('id', observationId).single()
+      // Same fix as the ITP/SWMS/lot/notice detail pages: require project_id
+      // to match the URL's project, so a stale/mismatched link can't
+      // silently show an observation from a different project in the org.
+      const { data } = await supabase.from('safety_observations').select('*').eq('id', observationId).eq('project_id', projectId).single()
       if (!data) { setError('Observation not found.'); setLoading(false); return }
       setObservation(data)
       setCloseoutNotes(data.closeout_notes ?? '')

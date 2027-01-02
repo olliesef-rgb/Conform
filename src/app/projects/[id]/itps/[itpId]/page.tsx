@@ -138,10 +138,16 @@ export default function ITPDetailPage() {
       setLoading(true)
       setError(null)
 
+      // Fetching by id alone meant a stale/mismatched link (URL for one
+      // project, record id from another) would still load and display the
+      // record as if it belonged here. RLS already confines this to the same
+      // org, but within an org it could still silently show the wrong
+      // project's ITP. Require both to match.
       const { data: itpData, error: itpErr } = await supabase
         .from('itps')
         .select('*')
         .eq('id', itpId)
+        .eq('project_id', projectId)
         .single()
 
       if (itpErr || !itpData) {

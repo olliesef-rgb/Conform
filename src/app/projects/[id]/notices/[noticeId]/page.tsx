@@ -71,7 +71,10 @@ export default function NoticeDetailPage() {
 
   useEffect(() => {
     async function load() {
-      const { data } = await supabase.from('notices').select('*').eq('id', noticeId).single()
+      // Same fix as the ITP/SWMS/lot detail pages: require project_id to
+      // match the URL's project, so a stale/mismatched link can't silently
+      // show a notice that belongs to a different project within the org.
+      const { data } = await supabase.from('notices').select('*').eq('id', noticeId).eq('project_id', projectId).single()
       if (!data) { setError('Notice not found.'); setLoading(false); return }
       setNotice(data)
       setResponse(data.response ?? '')

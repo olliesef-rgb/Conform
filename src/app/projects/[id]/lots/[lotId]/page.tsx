@@ -40,7 +40,10 @@ export default function LotDetailPage() {
   const [assigning, setAssigning] = useState(false)
 
   async function loadAll() {
-    const { data: lotData } = await supabase.from('lots').select('*').eq('id', lotId).single()
+    // Same fix as the ITP/SWMS detail pages: require project_id to match the
+    // URL's project, so a stale/mismatched link can't silently show a lot
+    // that belongs to a different project within the org.
+    const { data: lotData } = await supabase.from('lots').select('*').eq('id', lotId).eq('project_id', projectId).single()
     setLot(lotData)
 
     const { data: assigned } = await supabase

@@ -74,7 +74,10 @@ export default function PrestartDetailPage() {
 
   useEffect(() => {
     async function load() {
-      const { data: p } = await supabase.from('prestarts').select('*').eq('id', prestartId).single()
+      // Same fix as the other record detail pages: require project_id to
+      // match the URL's project, so a stale/mismatched link can't silently
+      // show a pre-start from a different project within the org.
+      const { data: p } = await supabase.from('prestarts').select('*').eq('id', prestartId).eq('project_id', projectId).single()
       setPrestart(p)
 
       const { data: permitData } = await supabase.from('prestart_permits').select('*').eq('prestart_id', prestartId)
