@@ -128,7 +128,20 @@ export default function NewSWMSPage() {
       legislative_reference: a.legislative_reference,
       sort_order: i,
     }))
-    if (activityRows.length > 0) await supabase.from('swms_activities').insert(activityRows)
+    if (activityRows.length > 0) {
+      const { error: activitiesError } = await supabase.from('swms_activities').insert(activityRows)
+      if (activitiesError) {
+        // The SWMS row above was already created - a batch insert is all-or-nothing,
+        // so a single bad value (e.g. an AI-generated risk rating outside the
+        // allowed enum) can silently leave a SWMS with zero activities while the
+        // page just moves on as if everything saved. Stop here and point the user
+        // at the edit page, where activities are saved row-by-row with real error
+        // checking (see saveEdits), so they can retry rather than lose the lot.
+        setError(`The SWMS was created but its activities failed to save: ${activitiesError.message}. Open it from the project page and use Edit to add them.`)
+        setSaving(false)
+        return
+      }
+    }
 
     router.push(`/projects/${projectId}`)
   }

@@ -55,9 +55,13 @@ export default function RaiseNoticePage() {
     const { data: userData } = await supabase.auth.getUser()
     const user = userData?.user
 
-    const { count } = await supabase
-      .from('notices').select('id', { count: 'exact', head: true }).eq('project_id', projectId).eq('type', type)
-    const noticeNumber = `${type}-${String((count ?? 0) + 1).padStart(3, '0')}`
+    // A plain count()-then-format can hand the same number to two notices
+    // raised at once, or reuse a number freed up by a delete. This RPC picks
+    // the next number and serializes on it (advisory lock) inside one
+    // transaction, so it can't race with another insert the way a
+    // client-side count check could.
+    const { data: noticeNumber, error: numError } = await supabase.rpc('next_notice_number', { p_project_id: projectId, p_type: type })
+    if (numError) { setError(numError.message); setSaving(false); return }
 
     const { data: notice, error: insError } = await supabase.from('notices').insert({
       project_id: projectId,

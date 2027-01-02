@@ -47,9 +47,11 @@ export default function RaiseSafetyObservationPage() {
     const { data: userData } = await supabase.auth.getUser()
     const user = userData?.user
 
-    const { count } = await supabase
-      .from('safety_observations').select('id', { count: 'exact', head: true }).eq('project_id', projectId)
-    const observationNumber = `SO-${String((count ?? 0) + 1).padStart(3, '0')}`
+    // Same race as notice numbering: count()-then-format can duplicate a
+    // number under concurrent creation or after a delete. This RPC assigns
+    // the next number atomically, serialized per project via an advisory lock.
+    const { data: observationNumber, error: numError } = await supabase.rpc('next_observation_number', { p_project_id: projectId })
+    if (numError) { setError(numError.message); setSaving(false); return }
 
     const { data: observation, error: insError } = await supabase.from('safety_observations').insert({
       project_id: projectId,

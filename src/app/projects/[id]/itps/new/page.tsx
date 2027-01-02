@@ -118,7 +118,17 @@ export default function NewITP() {
       records_checklists: a.records,
       sort_order: i,
     }))
-    await supabase.from('itp_activities').insert(activityRows)
+    if (activityRows.length > 0) {
+      const { error: activitiesError } = await supabase.from('itp_activities').insert(activityRows)
+      if (activitiesError) {
+        // Same risk as the SWMS creation flow: the ITP row above already exists,
+        // and a batch insert is all-or-nothing, so one bad value can silently
+        // leave a real ITP with zero activities while this just moves on.
+        setError(`The ITP was created but its activities failed to save: ${activitiesError.message}. Try adding them again from the ITP page.`)
+        setSaving(false)
+        return
+      }
+    }
     router.push(`/projects/${projectId}/itps/${itp.id}`)
   }
 
