@@ -33,6 +33,19 @@ interface SwmsRef { id: string; swms_number: string; title: string }
 interface SignOn { id: string; name: string; company: string | null; signed_at: string }
 interface LabourMember { id: string; person_name: string; company: string | null; is_subcontractor: boolean | null; role: string | null }
 interface PlantItem { id: string; description: string; company: string | null; is_subcontractor: boolean | null }
+interface SiteCapture {
+  id: string
+  storage_path: string
+  caption: string | null
+  uploaded_at: string
+  daily_material_id: string | null
+  daily_plant_id: string | null
+  itp_activity_id: string | null
+  daily_materials: { material_name: string } | null
+  daily_plant: { description: string } | null
+  itp_activities: { activity_number: string; description: string; itps: { itp_number: string } | null } | null
+  url?: string
+}
 
 const sectionStyle: React.CSSProperties = { padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }
 const labelStyle: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: '0.04em' }
@@ -59,6 +72,7 @@ export default function PrestartDetailPage() {
   const [signons, setSignons] = useState<SignOn[]>([])
   const [labourMembers, setLabourMembers] = useState<LabourMember[]>([])
   const [plantItems, setPlantItems] = useState<PlantItem[]>([])
+  const [siteCaptures, setSiteCaptures] = useState<SiteCapture[]>([])
   const [loading, setLoading] = useState(true)
 
   const [newName, setNewName] = useState('')
@@ -97,6 +111,21 @@ export default function PrestartDetailPage() {
         .select('swms:swms_id(id, swms_number, title)')
         .eq('prestart_id', prestartId)
       setSwmsList(((swmsLinks ?? []) as any[]).map(row => row.swms).filter(Boolean))
+
+      // Photos taken against this day from the mobile Site Capture page -
+      // delivery dockets/resourcing evidence and general site photos, plus
+      // whatever Resourcing line or ITP activity each was tagged to.
+      const { data: captureData } = await supabase
+        .from('site_captures')
+        .select('id, storage_path, caption, uploaded_at, daily_material_id, daily_plant_id, itp_activity_id, daily_materials(material_name), daily_plant(description), itp_activities(activity_number, description, itps(itp_number))')
+        .eq('prestart_id', prestartId)
+        .order('uploaded_at', { ascending: false })
+      const captures = ((captureData ?? []) as any[]) as SiteCapture[]
+      const withUrls = await Promise.all(captures.map(async c => {
+        const { data: signed } = await supabase.storage.from('evidence').createSignedUrl(c.storage_path, 3600)
+        return { ...c, url: signed?.signedUrl }
+      }))
+      setSiteCaptures(withUrls)
 
       await loadSignons()
       setLoading(false)
@@ -359,6 +388,34 @@ export default function PrestartDetailPage() {
             )}
           </div>
         </Card>
+
+        {siteCaptures.length > 0 && (
+          <Card>
+            <div style={sectionStyle}>
+              <div style={labelStyle}>Site Captures</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 12 }}>
+                {siteCaptures.map(c => {
+                  const tag = c.itp_activities
+                    ? `ITP ${c.itp_activities.itps?.itp_number ?? ''} - ${c.itp_activities.activity_number}`
+                    : c.daily_materials
+                    ? `Materials: ${c.daily_materials.material_name}`
+                    : c.daily_plant
+                    ? `Plant: ${c.daily_plant.description}`
+                    : 'Site photo'
+                  return (
+                    <a key={c.id} href={c.url} target="_blank" rel="noopener noreferrer" style={{ display: 'block' }}>
+                      {c.url && (
+                        <img src={c.url} alt={c.caption || tag} style={{ width: '100%', height: 110, objectFit: 'cover', borderRadius: 8, border: '1px solid ' + colors.border }} />
+                      )}
+                      <div style={{ fontSize: 11, fontWeight: 600, color: colors.textPrimary, marginTop: 4 }}>{tag}</div>
+                      {c.caption && <div style={{ fontSize: 11, color: colors.textSecondary }}>{c.caption}</div>}
+                    </a>
+                  )
+                })}
+              </div>
+            </div>
+          </Card>
+        )}
 
         {prestart.notes && (
           <Card>
