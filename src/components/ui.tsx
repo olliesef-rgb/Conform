@@ -464,6 +464,15 @@ export function Alert({ variant, children }: { variant: 'info' | 'success' | 'wa
 export function PageShell({ children, projectId, activeSection }: {
   children: React.ReactNode; projectId?: string; activeSection?: string
 }) {
+  // The sidebar used to be a fixed 216px-wide block with no collapse, so on
+  // a phone-width screen it ate a huge share of the viewport and everything
+  // else had to squeeze into what was left. Below the breakpoint it now
+  // becomes an off-canvas drawer (hidden by default, slid in from the left)
+  // opened via a hamburger button in a small mobile top bar; above the
+  // breakpoint nothing changes from how this looked before.
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const closeMobileNav = () => setMobileNavOpen(false)
+
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: colors.bg }}>
       <style>{`
@@ -478,9 +487,54 @@ export function PageShell({ children, projectId, activeSection }: {
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: ${colors.borderDark}; border-radius: 3px; }
+
+        .conform-mobile-topbar { display: none; }
+        .conform-sidebar-backdrop { display: none; }
+        @media (max-width: 768px) {
+          .conform-mobile-topbar { display: flex !important; }
+          .conform-sidebar {
+            position: fixed !important;
+            left: 0 !important; top: 0 !important;
+            z-index: 100 !important;
+            transform: translateX(-100%);
+            transition: transform 0.2s ease;
+          }
+          .conform-sidebar.conform-sidebar--open { transform: translateX(0); }
+          .conform-sidebar-backdrop.conform-sidebar-backdrop--open {
+            display: block;
+            position: fixed; inset: 0; background: rgba(20,24,18,0.45); z-index: 90;
+          }
+        }
       `}</style>
-      <Sidebar projectId={projectId} activeSection={activeSection} />
-      <main style={{ flex: 1, minWidth: 0, overflow: 'auto' }}>{children}</main>
+      <div
+        className={`conform-sidebar-backdrop${mobileNavOpen ? ' conform-sidebar-backdrop--open' : ''}`}
+        onClick={closeMobileNav}
+      />
+      <Sidebar projectId={projectId} activeSection={activeSection} mobileOpen={mobileNavOpen} onNavigate={closeMobileNav} />
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <div
+          className="conform-mobile-topbar"
+          style={{
+            alignItems: 'center', gap: 10, padding: '12px 16px',
+            background: colors.sidebar, borderBottom: `1px solid ${colors.sidebarBorder}`,
+          }}
+        >
+          <button
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open menu"
+            style={{
+              background: 'transparent', border: 'none', color: '#F4F6F1', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', padding: 4,
+            }}
+          >
+            <svg width="22" height="22" viewBox="0 0 16 16" fill="none">
+              <path d="M2 4.5h12M2 8h12M2 11.5h12" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+            </svg>
+          </button>
+          <span style={{ fontFamily: 'var(--font-wordmark)', fontStyle: 'italic', fontWeight: 900, fontSize: 15, color: '#F4F6F1' }}>CONFORM</span>
+        </div>
+        <main style={{ flex: 1, overflow: 'auto' }}>{children}</main>
+      </div>
     </div>
   )
 }
@@ -532,7 +586,9 @@ function ActionsIcon() {
   )
 }
 
-function Sidebar({ projectId, activeSection }: { projectId?: string; activeSection?: string }) {
+function Sidebar({ projectId, activeSection, mobileOpen, onNavigate }: {
+  projectId?: string; activeSection?: string; mobileOpen?: boolean; onNavigate?: () => void
+}) {
   const [storedProjectId, setStoredProjectId] = useState<string | undefined>(undefined)
   const [projectName, setProjectName] = useState<string | null>(null)
 
@@ -580,11 +636,14 @@ function Sidebar({ projectId, activeSection }: { projectId?: string; activeSecti
   ] : []
 
   return (
-    <div style={{
-      width: 216, flexShrink: 0, background: colors.sidebar,
-      minHeight: '100vh', display: 'flex', flexDirection: 'column',
-      position: 'sticky', top: 0, height: '100vh',
-    }}>
+    <div
+      className={`conform-sidebar${mobileOpen ? ' conform-sidebar--open' : ''}`}
+      style={{
+        width: 216, flexShrink: 0, background: colors.sidebar,
+        minHeight: '100vh', display: 'flex', flexDirection: 'column',
+        position: 'sticky', top: 0, height: '100vh',
+      }}
+    >
       {/* Logo */}
       <div style={{ padding: '20px 16px', borderBottom: `1px solid ${colors.sidebarBorder}`, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -613,13 +672,13 @@ function Sidebar({ projectId, activeSection }: { projectId?: string; activeSecti
 
       {/* Nav */}
       <nav style={{ padding: '14px 10px', flex: 1 }}>
-        {topLinks.map(l => <SidebarLink key={l.key} href={l.href} icon={l.icon} label={l.label} active={activeSection === l.key} />)}
+        {topLinks.map(l => <SidebarLink key={l.key} href={l.href} icon={l.icon} label={l.label} active={activeSection === l.key} onClick={onNavigate} />)}
         {projectLinks.length > 0 && (
           <>
             <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#5C8A45', padding: '14px 10px 5px' }}>
               Project
             </div>
-            {projectLinks.map(l => <SidebarLink key={l.key} href={l.href} icon={l.icon} label={l.label} active={activeSection === l.key} />)}
+            {projectLinks.map(l => <SidebarLink key={l.key} href={l.href} icon={l.icon} label={l.label} active={activeSection === l.key} onClick={onNavigate} />)}
           </>
         )}
       </nav>
@@ -632,9 +691,9 @@ function Sidebar({ projectId, activeSection }: { projectId?: string; activeSecti
 // guessing at what a settings page should contain; add it back alongside a
 // real /settings route when that's been scoped.
 
-function SidebarLink({ href, icon, label, active }: { href: string; icon: React.ReactNode; label: string; active: boolean }) {
+function SidebarLink({ href, icon, label, active, onClick }: { href: string; icon: React.ReactNode; label: string; active: boolean; onClick?: () => void }) {
   return (
-    <Link href={href} style={{
+    <Link href={href} onClick={onClick} style={{
       display: 'flex', alignItems: 'center', gap: 9, padding: '8px 12px',
       borderRadius: 9999, marginBottom: 3, color: active ? colors.accentInk : colors.sidebarText,
       background: active ? colors.accent : 'transparent',

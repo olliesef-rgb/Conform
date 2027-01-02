@@ -354,8 +354,12 @@ export default function DailyAllocationPage() {
         <Card style={{ marginTop: 16 }}>
           <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Labour</div>
           {labour.length > 0 && <div style={{ fontSize: 12, color: colors.textMuted, marginBottom: 12 }}>Pre-filled from the pre-start's crew list - fill in hours and rate for each person.</div>}
+          {/* This grid's 8 fixed-fraction columns squeezed unusably narrow on a
+              phone-width screen with nowhere to scroll. Wrapping it so it scrolls
+              horizontally at a legible width instead, same fix as below. */}
+          <div style={{ overflowX: 'auto' }}>
           {labour.map((r, i) => (
-            <div key={i} style={{ ...rowStyle, gridTemplateColumns: '1.4fr 1.2fr 0.9fr 1fr 0.7fr 0.7fr 1.1fr auto' }}>
+            <div key={i} style={{ ...rowStyle, gridTemplateColumns: '1.4fr 1.2fr 0.9fr 1fr 0.7fr 0.7fr 1.1fr auto', minWidth: 760 }}>
               <Input value={r.person_name} onChange={(v: string) => updateLabour(i, { person_name: v })} placeholder="Name" />
               <Input
                 value={r.company}
@@ -381,14 +385,16 @@ export default function DailyAllocationPage() {
               <Button variant="secondary" size="sm" onClick={() => removeLabour(i)}>Remove</Button>
             </div>
           ))}
+          </div>
           <Button variant="secondary" size="sm" onClick={addLabour}>+ Add person</Button>
         </Card>
 
         <Card style={{ marginTop: 16 }}>
           <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Plant</div>
           {plant.length > 0 && <div style={{ fontSize: 12, color: colors.textMuted, marginBottom: 12 }}>Pre-filled from the pre-start's plant list - fill in hours and rate. Unit ID is optional but lets the reports tell two of the same machine apart (e.g. "EX01", "EX02").</div>}
+          <div style={{ overflowX: 'auto' }}>
           {plant.map((r, i) => (
-            <div key={i} style={{ ...rowStyle, gridTemplateColumns: '1.3fr 0.7fr 1.1fr 0.9fr 0.7fr 0.7fr 1.1fr auto' }}>
+            <div key={i} style={{ ...rowStyle, gridTemplateColumns: '1.3fr 0.7fr 1.1fr 0.9fr 0.7fr 0.7fr 1.1fr auto', minWidth: 760 }}>
               <Input value={r.description} onChange={(v: string) => updatePlant(i, { description: v })} placeholder="Plant / machine" />
               <Input value={r.unit_id} onChange={(v: string) => updatePlant(i, { unit_id: v })} placeholder="Unit ID" />
               <Input
@@ -414,13 +420,15 @@ export default function DailyAllocationPage() {
               <Button variant="secondary" size="sm" onClick={() => removePlant(i)}>Remove</Button>
             </div>
           ))}
+          </div>
           <Button variant="secondary" size="sm" onClick={addPlant}>+ Add plant</Button>
         </Card>
 
         <Card style={{ marginTop: 16 }}>
           <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 12 }}>Materials</div>
+          <div style={{ overflowX: 'auto' }}>
           {materials.map((r, i) => (
-            <div key={i} style={{ ...rowStyle, gridTemplateColumns: '1.6fr 0.8fr 0.8fr 0.8fr 1.1fr auto' }}>
+            <div key={i} style={{ ...rowStyle, gridTemplateColumns: '1.6fr 0.8fr 0.8fr 0.8fr 1.1fr auto', minWidth: 620 }}>
               <Input value={r.material_name} onChange={(v: string) => updateMaterial(i, { material_name: v })} placeholder="Material" />
               <Input value={r.unit} onChange={(v: string) => updateMaterial(i, { unit: v })} placeholder="Unit" />
               <Input value={r.quantity} onChange={(v: string) => updateMaterial(i, { quantity: v })} placeholder="Quantity" />
@@ -433,6 +441,7 @@ export default function DailyAllocationPage() {
               <Button variant="secondary" size="sm" onClick={() => removeMaterial(i)}>Remove</Button>
             </div>
           ))}
+          </div>
           <Button variant="secondary" size="sm" onClick={addMaterial}>+ Add material</Button>
         </Card>
       </div>

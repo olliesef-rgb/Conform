@@ -387,19 +387,25 @@ export default function NewPrestartPage() {
             </div>
             {labour.length === 0 ? (
               <span style={{ fontSize: 13, color: colors.textMuted }}>No crew added.</span>
-            ) : labour.map((l, i) => (
-              <div key={i} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 0.9fr auto', gap: 10, alignItems: 'center' }}>
-                <input type="text" placeholder="Name" value={l.person_name} onChange={e => updateLabour(i, 'person_name', e.target.value)} style={inputStyle} />
-                <input type="text" placeholder="Company" value={l.company} onChange={e => updateLabour(i, 'company', e.target.value)} style={inputStyle} />
-                <input type="text" placeholder="Role/trade" value={l.role} onChange={e => updateLabour(i, 'role', e.target.value)} style={inputStyle} />
-                <select value={l.is_subcontractor} onChange={e => updateLabour(i, 'is_subcontractor', e.target.value)} style={inputStyle}>
-                  <option value="">-</option>
-                  <option value="internal">Internal</option>
-                  <option value="sub">Subcontractor</option>
-                </select>
-                <Button size="sm" variant="secondary" onClick={() => removeLabour(i)}>Remove</Button>
+            ) : (
+              // Wrapped so this dense 5-column row scrolls horizontally at a
+              // legible width on a phone-width screen instead of squeezing.
+              <div style={{ overflowX: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {labour.map((l, i) => (
+                <div key={i} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 0.9fr auto', gap: 10, alignItems: 'center', minWidth: 620 }}>
+                  <input type="text" placeholder="Name" value={l.person_name} onChange={e => updateLabour(i, 'person_name', e.target.value)} style={inputStyle} />
+                  <input type="text" placeholder="Company" value={l.company} onChange={e => updateLabour(i, 'company', e.target.value)} style={inputStyle} />
+                  <input type="text" placeholder="Role/trade" value={l.role} onChange={e => updateLabour(i, 'role', e.target.value)} style={inputStyle} />
+                  <select value={l.is_subcontractor} onChange={e => updateLabour(i, 'is_subcontractor', e.target.value)} style={inputStyle}>
+                    <option value="">-</option>
+                    <option value="internal">Internal</option>
+                    <option value="sub">Subcontractor</option>
+                  </select>
+                  <Button size="sm" variant="secondary" onClick={() => removeLabour(i)}>Remove</Button>
+                </div>
+              ))}
               </div>
-            ))}
+            )}
             <span style={{ fontSize: 12, color: colors.textMuted }}>Feeds directly into that day's labour tracking in Resourcing.</span>
           </div>
         </Card>
@@ -412,18 +418,22 @@ export default function NewPrestartPage() {
             </div>
             {plant.length === 0 ? (
               <span style={{ fontSize: 13, color: colors.textMuted }}>No plant added.</span>
-            ) : plant.map((p, i) => (
-              <div key={i} style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 0.9fr auto', gap: 10, alignItems: 'center' }}>
-                <input type="text" placeholder="Plant / machine" value={p.description} onChange={e => updatePlant(i, 'description', e.target.value)} style={inputStyle} />
-                <input type="text" placeholder="Company" value={p.company} onChange={e => updatePlant(i, 'company', e.target.value)} style={inputStyle} />
-                <select value={p.is_subcontractor} onChange={e => updatePlant(i, 'is_subcontractor', e.target.value)} style={inputStyle}>
-                  <option value="">-</option>
-                  <option value="internal">Internal</option>
-                  <option value="sub">Subcontractor</option>
-                </select>
-                <Button size="sm" variant="secondary" onClick={() => removePlant(i)}>Remove</Button>
+            ) : (
+              <div style={{ overflowX: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {plant.map((p, i) => (
+                <div key={i} style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 0.9fr auto', gap: 10, alignItems: 'center', minWidth: 520 }}>
+                  <input type="text" placeholder="Plant / machine" value={p.description} onChange={e => updatePlant(i, 'description', e.target.value)} style={inputStyle} />
+                  <input type="text" placeholder="Company" value={p.company} onChange={e => updatePlant(i, 'company', e.target.value)} style={inputStyle} />
+                  <select value={p.is_subcontractor} onChange={e => updatePlant(i, 'is_subcontractor', e.target.value)} style={inputStyle}>
+                    <option value="">-</option>
+                    <option value="internal">Internal</option>
+                    <option value="sub">Subcontractor</option>
+                  </select>
+                  <Button size="sm" variant="secondary" onClick={() => removePlant(i)}>Remove</Button>
+                </div>
+              ))}
               </div>
-            ))}
+            )}
             <span style={{ fontSize: 12, color: colors.textMuted }}>Feeds directly into that day's plant tracking in Resourcing.</span>
           </div>
         </Card>
@@ -518,8 +528,9 @@ export default function NewPrestartPage() {
         <Card>
           <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <span style={{ fontSize: 15, fontWeight: 600, color: colors.textPrimary }}>Permits Required Today</span>
+            <div style={{ overflowX: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
             {PERMIT_TYPES.map(type => (
-              <div key={type} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 10, alignItems: 'center' }}>
+              <div key={type} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 10, alignItems: 'center', minWidth: 560 }}>
                 <span style={{ fontSize: 13, color: colors.textSecondary }}>{type}</span>
                 <select value={permits[type].status} onChange={e => updatePermit(type, 'status', e.target.value)} style={inputStyle}>
                   <option value="not_required">Not Required</option>
@@ -530,6 +541,7 @@ export default function NewPrestartPage() {
                 <input type="text" placeholder="Notes" value={permits[type].notes} onChange={e => updatePermit(type, 'notes', e.target.value)} style={inputStyle} />
               </div>
             ))}
+            </div>
           </div>
         </Card>
 
@@ -541,21 +553,25 @@ export default function NewPrestartPage() {
             </div>
             {deliveries.length === 0 ? (
               <span style={{ fontSize: 13, color: colors.textMuted }}>No deliveries added.</span>
-            ) : deliveries.map((d, i) => (
-              <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 2fr 1fr 1fr 1fr auto', gap: 10, alignItems: 'center' }}>
-                <input type="text" placeholder="Supplier" value={d.supplier} onChange={e => updateDelivery(i, 'supplier', e.target.value)} style={inputStyle} />
-                <input type="text" placeholder="Description" value={d.description} onChange={e => updateDelivery(i, 'description', e.target.value)} style={inputStyle} />
-                <input type="text" placeholder="Expected time" value={d.expected_time} onChange={e => updateDelivery(i, 'expected_time', e.target.value)} style={inputStyle} />
-                <input type="text" placeholder="Quantity" value={d.quantity} onChange={e => updateDelivery(i, 'quantity', e.target.value)} style={inputStyle} />
-                <select value={d.status} onChange={e => updateDelivery(i, 'status', e.target.value)} style={inputStyle}>
-                  <option value="expected">Expected</option>
-                  <option value="arrived">Arrived</option>
-                  <option value="delayed">Delayed</option>
-                  <option value="cancelled">Cancelled</option>
-                </select>
-                <Button size="sm" variant="secondary" onClick={() => removeDelivery(i)}>Remove</Button>
+            ) : (
+              <div style={{ overflowX: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {deliveries.map((d, i) => (
+                <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 2fr 1fr 1fr 1fr auto', gap: 10, alignItems: 'center', minWidth: 780 }}>
+                  <input type="text" placeholder="Supplier" value={d.supplier} onChange={e => updateDelivery(i, 'supplier', e.target.value)} style={inputStyle} />
+                  <input type="text" placeholder="Description" value={d.description} onChange={e => updateDelivery(i, 'description', e.target.value)} style={inputStyle} />
+                  <input type="text" placeholder="Expected time" value={d.expected_time} onChange={e => updateDelivery(i, 'expected_time', e.target.value)} style={inputStyle} />
+                  <input type="text" placeholder="Quantity" value={d.quantity} onChange={e => updateDelivery(i, 'quantity', e.target.value)} style={inputStyle} />
+                  <select value={d.status} onChange={e => updateDelivery(i, 'status', e.target.value)} style={inputStyle}>
+                    <option value="expected">Expected</option>
+                    <option value="arrived">Arrived</option>
+                    <option value="delayed">Delayed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                  <Button size="sm" variant="secondary" onClick={() => removeDelivery(i)}>Remove</Button>
+                </div>
+              ))}
               </div>
-            ))}
+            )}
           </div>
         </Card>
 
