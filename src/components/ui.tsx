@@ -3,7 +3,26 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+
+// -- SIMPLE MODE ------------------------------------------------------------
+// A per-device (localStorage, not account-wide) choice: some site crews want
+// this phone to always land straight on Site Capture rather than the full
+// desktop-style app. Stores which project it's pinned to, since "simple
+// mode" only makes sense in the context of one project's Capture page.
+const SIMPLE_MODE_KEY = 'conform_simple_mode_project'
+
+export function getSimpleModeProjectId(): string | null {
+  if (typeof window === 'undefined') return null
+  return localStorage.getItem(SIMPLE_MODE_KEY)
+}
+
+export function setSimpleModeProjectId(projectId: string | null) {
+  if (typeof window === 'undefined') return
+  if (projectId) localStorage.setItem(SIMPLE_MODE_KEY, projectId)
+  else localStorage.removeItem(SIMPLE_MODE_KEY)
+}
 
 // -- DESIGN TOKENS ---------------------------------------------------------
 export const colors = {
@@ -472,6 +491,26 @@ export function PageShell({ children, projectId, activeSection }: {
   // breakpoint nothing changes from how this looked before.
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const closeMobileNav = () => setMobileNavOpen(false)
+
+  // If this device is pinned to Simple Mode for a project, any page other
+  // than that project's Capture page bounces straight back to it - that's
+  // the whole point of the mode (a locked-down, capture-only experience).
+  // Leaving Simple Mode only happens from the Capture page itself.
+  const pathname = usePathname()
+  const router = useRouter()
+  const [simpleRedirect, setSimpleRedirect] = useState(false)
+  useEffect(() => {
+    const pinnedProjectId = getSimpleModeProjectId()
+    if (pinnedProjectId && !pathname.endsWith('/capture')) {
+      setSimpleRedirect(true)
+      router.replace(`/projects/${pinnedProjectId}/capture`)
+    } else {
+      setSimpleRedirect(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname])
+
+  if (simpleRedirect) return null
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: colors.bg }}>

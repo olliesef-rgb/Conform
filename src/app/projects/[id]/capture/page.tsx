@@ -28,7 +28,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { PageShell, PageHeader, Card, Button, Select, Textarea, Alert, colors } from '@/components/ui'
+import { PageShell, PageHeader, Card, Button, Select, Textarea, Alert, colors, getSimpleModeProjectId, setSimpleModeProjectId } from '@/components/ui'
 import { queueFailedUpload, flushQueuedUploads, pendingUploadCount } from '@/lib/offlineCaptureQueue'
 
 const SAFETY_CATEGORIES = [
@@ -97,6 +97,24 @@ export default function CapturePage() {
   const [siteRecordCategory, setSiteRecordCategory] = useState('')
 
   const [pendingCount, setPendingCount] = useState(0)
+
+  // Simple Mode: this device can be pinned to always land on this page -
+  // see getSimpleModeProjectId in components/ui. Read once on mount
+  // (client-only; starts false during server render/hydration).
+  const [simpleModeOn, setSimpleModeOn] = useState(false)
+  useEffect(() => {
+    setSimpleModeOn(getSimpleModeProjectId() === projectId)
+  }, [projectId])
+
+  function toggleSimpleMode() {
+    if (simpleModeOn) {
+      setSimpleModeProjectId(null)
+      setSimpleModeOn(false)
+    } else {
+      setSimpleModeProjectId(projectId)
+      setSimpleModeOn(true)
+    }
+  }
 
   async function refreshPendingCount() {
     setPendingCount(await pendingUploadCount())
@@ -331,6 +349,17 @@ export default function CapturePage() {
       <PageHeader title="Site Capture" subtitle="Take a photo and file it straight away" />
 
       <div style={{ padding: '20px 16px', maxWidth: 520, margin: '0 auto' }}>
+        <button
+          onClick={toggleSimpleMode}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 6, marginBottom: 14,
+            background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+            fontSize: 12, fontWeight: 600, color: colors.textMuted, textDecoration: 'underline',
+          }}
+        >
+          {simpleModeOn ? 'Show Full App On This Phone' : 'Keep This Phone On Site Capture Only'}
+        </button>
+
         {pendingCount > 0 && (
           <div style={{ marginBottom: 14 }}>
             <Alert variant="warning">{pendingCount} photo{pendingCount === 1 ? '' : 's'} waiting to upload once you're back in range.</Alert>
