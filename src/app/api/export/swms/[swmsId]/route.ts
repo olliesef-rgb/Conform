@@ -14,7 +14,7 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 )
 
-// â”€â”€ Colours â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Colours ──────────────────────────────────────────────────────────────────
 const TEAL       = '1F7A8C'
 const TEAL_LIGHT = 'D6EEF2'
 const DARK_BLUE  = '1A3A4A'
@@ -25,16 +25,16 @@ const RED_LIGHT  = 'FFD7D7'
 const AMBER_LIGHT= 'FFF3CD'
 const GREEN_LIGHT= 'D4EDDA'
 
-// â”€â”€ Page width A4 landscape (DXA) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Page width A4 landscape (DXA) ────────────────────────────────────────────
 const PAGE_W = 13958
 
-// â”€â”€ Border helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Border helpers ────────────────────────────────────────────────────────────
 const b = (color = BORDER_COL) => ({ style: BorderStyle.SINGLE, size: 1, color })
 const allBorders = (color = BORDER_COL) => ({ top: b(color), bottom: b(color), left: b(color), right: b(color) })
 const noBorder = () => ({ style: BorderStyle.NONE, size: 0, color: WHITE })
 const noBorders = () => ({ top: noBorder(), bottom: noBorder(), left: noBorder(), right: noBorder() })
 
-// â”€â”€ Cell helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Cell helpers ──────────────────────────────────────────────────────────────
 function hdrCell(text: string, width: number) {
   return new TableCell({
     width: { size: width, type: WidthType.DXA },
@@ -57,7 +57,7 @@ function dataCell(text: string, width: number, opts: { bold?: boolean; shade?: b
     verticalAlign: VerticalAlign.CENTER,
     children: [new Paragraph({
       alignment: opts.center ? AlignmentType.CENTER : AlignmentType.LEFT,
-      children: [new TextRun({ text: text || 'â€”', bold: opts.bold, size: opts.fontSize ?? 16, font: 'Arial' })],
+      children: [new TextRun({ text: text || '—', bold: opts.bold, size: opts.fontSize ?? 16, font: 'Arial' })],
     })],
   })
 }
@@ -106,7 +106,7 @@ function riskColor(score: number) {
   return '276221'
 }
 
-// â”€â”€ GET handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── GET handler ──────────────────────────────────────────────────────────────
 export const GET = withErrorReporting(async function GET(
   _req: NextRequest,
   { params }: { params: { swmsId: string } }
@@ -157,7 +157,7 @@ export const GET = withErrorReporting(async function GET(
     day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Pacific/Auckland',
   })
 
-  // â”€â”€ Document â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Document ──────────────────────────────────────────────────────────────
   const doc = new Document({
     styles: {
       default: { document: { run: { font: 'Arial', size: 18 } } },
@@ -183,13 +183,13 @@ export const GET = withErrorReporting(async function GET(
       },
       children: [
 
-        // â”€â”€ TITLE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── TITLE ────────────────────────────────────────────────────────
         new Paragraph({
           spacing: { before: 0, after: 120 },
           children: [new TextRun({ text: 'SAFE WORK METHOD STATEMENT (SWMS)', bold: true, size: 36, color: TEAL, font: 'Arial' })],
         }),
 
-        // â”€â”€ HEADER TABLE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── HEADER TABLE ─────────────────────────────────────────────────
         new Table({
           width: { size: PAGE_W, type: WidthType.DXA },
           columnWidths: [2400, 4400, 2400, 4758],
@@ -283,7 +283,7 @@ export const GET = withErrorReporting(async function GET(
 
         spacer(80),
 
-        // â”€â”€ TRAINING & COMPETENCY â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── TRAINING & COMPETENCY ─────────────────────────────────────────
         new Table({
           width: { size: PAGE_W, type: WidthType.DXA },
           columnWidths: [Math.floor(PAGE_W/2), PAGE_W - Math.floor(PAGE_W/2)],
@@ -330,7 +330,7 @@ export const GET = withErrorReporting(async function GET(
 
         spacer(80),
 
-        // â”€â”€ DRAWINGS & SPECS + ASSOCIATED DOCS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── DRAWINGS & SPECS + ASSOCIATED DOCS ───────────────────────────
         new Table({
           width: { size: PAGE_W, type: WidthType.DXA },
           columnWidths: [Math.floor(PAGE_W/2), PAGE_W - Math.floor(PAGE_W/2)],
@@ -386,7 +386,7 @@ export const GET = withErrorReporting(async function GET(
 
         spacer(80),
 
-        // â”€â”€ RESOURCE DETAILS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── RESOURCE DETAILS ──────────────────────────────────────────────
         new Table({
           width: { size: PAGE_W, type: WidthType.DXA },
           columnWidths: [PAGE_W],
@@ -421,7 +421,7 @@ export const GET = withErrorReporting(async function GET(
 
         spacer(120),
 
-        // â”€â”€ PPE REQUIREMENTS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── PPE REQUIREMENTS ─────────────────────────────────────────────
         ...(ppe.length > 0 ? [
           new Table({
             width: { size: PAGE_W, type: WidthType.DXA },
@@ -450,7 +450,7 @@ export const GET = withErrorReporting(async function GET(
         ] : []),
 
 
-        // â”€â”€ TRAINING & COMPETENCY â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── TRAINING & COMPETENCY ─────────────────────────────────────────
         ...(training.length > 0 ? [
           new Paragraph({ children: [new PageBreak()] }),
           new Table({
@@ -484,7 +484,7 @@ export const GET = withErrorReporting(async function GET(
           spacer(80),
         ] : []),
 
-        // â”€â”€ RESOURCE DETAILS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── RESOURCE DETAILS ──────────────────────────────────────────────
         ...(plantEquipment.length > 0 || safetyEquipment.length > 0 || permitsRequired.length > 0 ? [
           new Table({
             width: { size: PAGE_W, type: WidthType.DXA },
@@ -545,7 +545,7 @@ export const GET = withErrorReporting(async function GET(
           spacer(80),
         ] : []),
 
-        // â”€â”€ HAZARDOUS SUBSTANCES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── HAZARDOUS SUBSTANCES ──────────────────────────────────────────
         ...(hazardousSubstances.length > 0 ? [
           new Table({
             width: { size: PAGE_W, type: WidthType.DXA },
@@ -576,8 +576,8 @@ export const GET = withErrorReporting(async function GET(
               ...hazardousSubstances.map((s: any, idx: number) => new TableRow({ children: [
                 dataCell(String(s.item ?? idx + 1), 500, { shade: idx % 2 === 1, center: true }),
                 dataCell(s.substance ?? '', 1800, { shade: idx % 2 === 1 }),
-                dataCell(s.hazardous ? 'â˜’' : 'â˜', 800, { shade: idx % 2 === 1, center: true }),
-                dataCell(s.dangerous ? 'â˜’' : 'â˜', 800, { shade: idx % 2 === 1, center: true }),
+                dataCell(s.hazardous ? '☒' : '☐', 800, { shade: idx % 2 === 1, center: true }),
+                dataCell(s.dangerous ? '☒' : '☐', 800, { shade: idx % 2 === 1, center: true }),
                 dataCell(s.ppe_requirements ?? '', 2000, { shade: idx % 2 === 1, fontSize: 14 }),
                 dataCell(s.hazards ?? '', 3500, { shade: idx % 2 === 1, fontSize: 14 }),
                 dataCell(s.controls ?? '', 4558, { shade: idx % 2 === 1, fontSize: 14 }),
@@ -587,7 +587,7 @@ export const GET = withErrorReporting(async function GET(
           spacer(80),
         ] : []),
 
-        // â”€â”€ ENVIRONMENT & SUSTAINABILITY â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── ENVIRONMENT & SUSTAINABILITY ──────────────────────────────────
         ...(environmentRisks.length > 0 ? [
           new Table({
             width: { size: PAGE_W, type: WidthType.DXA },
@@ -598,7 +598,7 @@ export const GET = withErrorReporting(async function GET(
                 shading: { fill: TEAL, type: ShadingType.CLEAR },
                 borders: allBorders(TEAL),
                 margins: { top: 80, bottom: 80, left: 120, right: 120 },
-                children: [new Paragraph({ children: [new TextRun({ text: 'ENVIRONMENT AND SUSTAINABILITY â€” RISK AND OPPORTUNITIES', bold: true, color: WHITE, size: 18, font: 'Arial' })] })],
+                children: [new Paragraph({ children: [new TextRun({ text: 'ENVIRONMENT AND SUSTAINABILITY — RISK AND OPPORTUNITIES', bold: true, color: WHITE, size: 18, font: 'Arial' })] })],
               })]},),
             ],
           }),
@@ -625,7 +625,7 @@ export const GET = withErrorReporting(async function GET(
           spacer(80),
         ] : []),
 
-        // â”€â”€ STAKEHOLDERS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── STAKEHOLDERS ─────────────────────────────────────────────────
         ...(stakeholders.length > 0 ? [
           new Table({
             width: { size: PAGE_W, type: WidthType.DXA },
@@ -661,7 +661,7 @@ export const GET = withErrorReporting(async function GET(
           spacer(80),
         ] : []),
 
-        // â”€â”€ HAZARD IDENTIFICATION MATRIX â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── HAZARD IDENTIFICATION MATRIX ──────────────────────────────────
         new Paragraph({ children: [new PageBreak()] }),
         new Table({
           width: { size: PAGE_W, type: WidthType.DXA },
@@ -690,7 +690,7 @@ export const GET = withErrorReporting(async function GET(
               new TableCell({ columnSpan: 2, width: { size: 1960, type: WidthType.DXA }, shading: { fill: TEAL, type: ShadingType.CLEAR }, borders: allBorders(TEAL), margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'ADDITIONAL PPE', bold: true, color: WHITE, size: 14, font: 'Arial' })] })] }),
               new TableCell({ columnSpan: 2, width: { size: 1918, type: WidthType.DXA }, shading: { fill: TEAL, type: ShadingType.CLEAR }, borders: allBorders(TEAL), margins: { top: 60, bottom: 60, left: 60, right: 60 }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'ADDITIONAL EQUIP', bold: true, color: WHITE, size: 14, font: 'Arial' })] })] }),
             ]}),
-            // Data rows â€” tick X if AI identified it
+            // Data rows — tick X if AI identified it
             ...([
               ['Work Location', 'work_location', 'Working at Heights', 'working_at_heights', 'Live Equipment', 'live_equipment', 'Trip Hazards', 'trip_hazards', 'Air Pollution (dust)', 'air_pollution_dust', 'Gloves', 'gloves', 'Signage', 'signage'],
               ['Difficult Entry/Exit', 'difficult_entry_exit', 'Scaffolding', 'scaffolding', 'Plant Room Hazards', 'plant_room_hazards', 'Slippery Surfaces', 'slippery_surfaces', 'Air Pollution (fumes)', 'air_pollution_fumes', 'Goggles', 'goggles', 'Barricades', 'barricades'],
@@ -731,7 +731,7 @@ export const GET = withErrorReporting(async function GET(
         }),
         spacer(80),
 
-        // â”€â”€ EMERGENCY RESPONSE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── EMERGENCY RESPONSE ────────────────────────────────────────────
         new Table({
           width: { size: PAGE_W, type: WidthType.DXA },
           columnWidths: [PAGE_W],
@@ -754,10 +754,10 @@ export const GET = withErrorReporting(async function GET(
         }),
         spacer(80),
 
-        // â”€â”€ PAGE BREAK before activities â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── PAGE BREAK before activities ──────────────────────────────────
         new Paragraph({ children: [new PageBreak()] }),
 
-        // â”€â”€ ACTIVITIES TABLE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── ACTIVITIES TABLE ──────────────────────────────────────────────
         // Columns: Item# | Job Step | Hazards | Risks | Initial L | Initial C | Initial R | Controls | Res L | Res C | Res R | Responsible
         new Table({
           width: { size: PAGE_W, type: WidthType.DXA },
@@ -867,7 +867,7 @@ export const GET = withErrorReporting(async function GET(
                 children: [
                   dataCell(act.step_number || String(idx + 1), 500, { shade, center: true, bold: true }),
                   dataCell(act.activity_description || '', 1800, { shade }),
-                  // Hazards cell â€” each on its own line
+                  // Hazards cell — each on its own line
                   new TableCell({
                     width: { size: 1600, type: WidthType.DXA },
                     shading: { fill: shade ? MID_GREY : WHITE, type: ShadingType.CLEAR },
@@ -878,10 +878,10 @@ export const GET = withErrorReporting(async function GET(
                           numbering: { reference: 'bullets', level: 0 },
                           children: [new TextRun({ text: typeof h === 'string' ? h : h?.description || '', size: 14, font: 'Arial' })],
                         }))
-                      : [new Paragraph({ children: [new TextRun({ text: 'â€”', size: 14, font: 'Arial' })] })],
+                      : [new Paragraph({ children: [new TextRun({ text: '—', size: 14, font: 'Arial' })] })],
                   }),
                   // Risks (derived from hazards)
-                  dataCell(act.activity_description ? `Injury or harm if exposed to identified hazards` : 'â€”', 1400, { shade, fontSize: 14 }),
+                  dataCell(act.activity_description ? `Injury or harm if exposed to identified hazards` : '—', 1400, { shade, fontSize: 14 }),
                   // Initial L C R
                   new TableCell({ width: { size: 400, type: WidthType.DXA }, shading: { fill: iFill, type: ShadingType.CLEAR }, borders: allBorders(), margins: { top: 60, bottom: 60, left: 60, right: 60 }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(iL), bold: true, size: 16, font: 'Arial', color: iColor })] })] }),
                   new TableCell({ width: { size: 400, type: WidthType.DXA }, shading: { fill: iFill, type: ShadingType.CLEAR }, borders: allBorders(), margins: { top: 60, bottom: 60, left: 60, right: 60 }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(iC), bold: true, size: 16, font: 'Arial', color: iColor })] })] }),
@@ -897,13 +897,13 @@ export const GET = withErrorReporting(async function GET(
                           numbering: { reference: 'bullets', level: 0 },
                           children: [new TextRun({ text: c, size: 14, font: 'Arial' })],
                         }))
-                      : [new Paragraph({ children: [new TextRun({ text: 'â€”', size: 14, font: 'Arial' })] })],
+                      : [new Paragraph({ children: [new TextRun({ text: '—', size: 14, font: 'Arial' })] })],
                   }),
                   // Residual L C R
                   new TableCell({ width: { size: 400, type: WidthType.DXA }, shading: { fill: rFill, type: ShadingType.CLEAR }, borders: allBorders(), margins: { top: 60, bottom: 60, left: 60, right: 60 }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(rL), bold: true, size: 16, font: 'Arial', color: rColor })] })] }),
                   new TableCell({ width: { size: 400, type: WidthType.DXA }, shading: { fill: rFill, type: ShadingType.CLEAR }, borders: allBorders(), margins: { top: 60, bottom: 60, left: 60, right: 60 }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(rC), bold: true, size: 16, font: 'Arial', color: rColor })] })] }),
                   new TableCell({ width: { size: 400, type: WidthType.DXA }, shading: { fill: rFill, type: ShadingType.CLEAR }, borders: allBorders(), margins: { top: 60, bottom: 60, left: 60, right: 60 }, verticalAlign: VerticalAlign.CENTER, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(rR), bold: true, size: 18, font: 'Arial', color: rColor })] })] }),
-                  dataCell(act.responsible_person || 'â€”', 1258, { shade, fontSize: 14 }),
+                  dataCell(act.responsible_person || '—', 1258, { shade, fontSize: 14 }),
                 ],
               })
             }),
@@ -912,10 +912,10 @@ export const GET = withErrorReporting(async function GET(
 
         spacer(160),
 
-        // â”€â”€ PAGE BREAK before sign-off â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── PAGE BREAK before sign-off ────────────────────────────────────
         new Paragraph({ children: [new PageBreak()] }),
 
-        // â”€â”€ CONSULTATION AND SIGN-OFF â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── CONSULTATION AND SIGN-OFF ─────────────────────────────────────
         new Table({
           width: { size: PAGE_W, type: WidthType.DXA },
           columnWidths: [PAGE_W],
@@ -1004,7 +1004,7 @@ export const GET = withErrorReporting(async function GET(
 
         spacer(160),
 
-        // â”€â”€ EMERGENCY RESPONSE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── EMERGENCY RESPONSE ───────────────────────────────────────────
         // This was loaded from additional_sections.emergency_response but
         // never actually written into the document - the saved text was
         // silently dropped on every export. Unlike the hazard-identification
@@ -1023,10 +1023,10 @@ export const GET = withErrorReporting(async function GET(
           spacer(160),
         ] : []),
 
-        // â”€â”€ PAGE BREAK before appendix â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── PAGE BREAK before appendix ────────────────────────────────────
         new Paragraph({ children: [new PageBreak()] }),
 
-        // â”€â”€ HIERARCHY OF CONTROL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── HIERARCHY OF CONTROL ──────────────────────────────────────────
         new Paragraph({
           spacing: { before: 0, after: 100 },
           children: [new TextRun({ text: 'HIERARCHY OF CONTROL (HOC)', bold: true, size: 26, color: TEAL, font: 'Arial' })],
@@ -1073,7 +1073,7 @@ export const GET = withErrorReporting(async function GET(
 
         spacer(120),
 
-        // â”€â”€ LIKELIHOOD MATRIX â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── LIKELIHOOD MATRIX ─────────────────────────────────────────────
         new Paragraph({
           spacing: { before: 0, after: 80 },
           children: [new TextRun({ text: 'LIKELIHOOD MATRIX', bold: true, size: 22, color: TEAL, font: 'Arial' })],
@@ -1126,7 +1126,7 @@ export const GET = withErrorReporting(async function GET(
 
         spacer(120),
 
-        // â”€â”€ CONSEQUENCE MATRIX â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── CONSEQUENCE MATRIX ────────────────────────────────────────────
         new Paragraph({
           spacing: { before: 0, after: 80 },
           children: [new TextRun({ text: 'CONSEQUENCE MATRIX', bold: true, size: 22, color: TEAL, font: 'Arial' })],
@@ -1167,10 +1167,10 @@ export const GET = withErrorReporting(async function GET(
 
         spacer(120),
 
-        // â”€â”€ RISK MATRIX â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── RISK MATRIX ───────────────────────────────────────────────────
         new Paragraph({
           spacing: { before: 0, after: 80 },
-          children: [new TextRun({ text: 'RISK MATRIX â€” Likelihood x Consequence = Risk Score', bold: true, size: 22, color: TEAL, font: 'Arial' })],
+          children: [new TextRun({ text: 'RISK MATRIX — Likelihood x Consequence = Risk Score', bold: true, size: 22, color: TEAL, font: 'Arial' })],
         }),
         new Table({
           width: { size: PAGE_W, type: WidthType.DXA },
@@ -1246,7 +1246,7 @@ export const GET = withErrorReporting(async function GET(
 
         spacer(120),
 
-        // â”€â”€ RESPONSE MATRIX â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── RESPONSE MATRIX ───────────────────────────────────────────────
         new Paragraph({
           spacing: { before: 0, after: 80 },
           children: [new TextRun({ text: 'RISK RESPONSE - THREATS/HAZARDS', bold: true, size: 22, color: TEAL, font: 'Arial' })],
@@ -1291,11 +1291,11 @@ export const GET = withErrorReporting(async function GET(
 
         spacer(160),
 
-        // â”€â”€ FOOTER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── FOOTER ───────────────────────────────────────────────────────
         new Paragraph({
           alignment: AlignmentType.CENTER,
           children: [new TextRun({
-            text: `DOCUMENT UNCONTROLLED WHEN PRINTED  Â·  ${swms.swms_number}  Â·  Rev ${swms.revision}  Â·  Generated ${formattedDate}`,
+            text: `DOCUMENT UNCONTROLLED WHEN PRINTED  ·  ${swms.swms_number}  ·  Rev ${swms.revision}  ·  Generated ${formattedDate}`,
             size: 14, color: '888888', font: 'Arial',
           })],
         }),

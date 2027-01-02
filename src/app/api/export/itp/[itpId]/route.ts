@@ -325,6 +325,7 @@ export const GET = withErrorReporting(async function GET(
           'Surveillance: Ongoing monitoring.',
           'Hold Point: A notice of the event must be provided and shall not proceed with the work without the client or its representative being present unless authority to proceed has been provided by the client in writing. Signature required.',
           'Witness Point: A notice of the event must be provided. If the client representative is not present at the designated time and place, work may proceed.',
+          'Review: Documentation or output is checked and accepted without requiring attendance at the work itself.',
         ].map(t => new Paragraph({
           spacing: { before: 0, after: 40 },
           children: [new TextRun({ text: t, size: 14, font: 'Arial' })],
@@ -333,9 +334,13 @@ export const GET = withErrorReporting(async function GET(
         spacer(80),
 
         // --- LEGEND BAR ---
+        // "R" (Review) is a selectable hold_witness_type (see the colour
+        // coding a few lines up) but was missing from this legend entirely -
+        // it would print on an activity row with no explanation of what it
+        // means, unlike W/H/S.
         new Table({
           width: { size: PAGE_W, type: WidthType.DXA },
-          columnWidths: [2000, 2000, 2000, 3958, 2000, 2000],
+          columnWidths: [1766, 1766, 1766, 3358, 1766, 1766, 1770],
           rows: [new TableRow({ children: [
             'W = WITNESS POINT',
             'H = HOLD POINT',
@@ -343,8 +348,9 @@ export const GET = withErrorReporting(async function GET(
             `GAJV = ${orgName.toUpperCase()}`,
             'S/C = SUBCONTRACTOR',
             'WSL = ENGINEER REPRESENTATIVE',
+            'R = REVIEW',
           ].map((t, i) => new TableCell({
-            width: { size: i === 3 ? 3958 : 2000, type: WidthType.DXA },
+            width: { size: i === 3 ? 3358 : (i === 6 ? 1770 : 1766), type: WidthType.DXA },
             shading: { fill: TEAL_LIGHT, type: ShadingType.CLEAR },
             borders: allBorders(TEAL),
             margins: { top: 60, bottom: 60, left: 100, right: 100 },
