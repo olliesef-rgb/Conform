@@ -624,13 +624,13 @@ function Sidebar({ projectId, activeSection }: { projectId?: string; activeSecti
         )}
       </nav>
 
-      {/* Bottom */}
-      <div style={{ padding: '10px 10px', borderTop: `1px solid ${colors.sidebarBorder}` }}>
-        <SidebarLink href="/settings" icon={<Icon.settings />} label="Settings" active={false} />
-      </div>
     </div>
   )
 }
+// The "Settings" link that used to sit here pointed at /settings, which has
+// no matching page in the app - every click just 404'd. Removed rather than
+// guessing at what a settings page should contain; add it back alongside a
+// real /settings route when that's been scoped.
 
 function SidebarLink({ href, icon, label, active }: { href: string; icon: React.ReactNode; label: string; active: boolean }) {
   return (
@@ -656,7 +656,10 @@ export function PageHeader({ title, subtitle, breadcrumbs, actions }: {
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 6 }}>
           {breadcrumbs.map((b, i) => (
             <React.Fragment key={i}>
-              {i > 0 && <span style={{ color: colors.textMuted, fontSize: 12 }}>\u203A</span>}
+              {/* A literal "\u203A" in JSX text isn't interpreted as an escape - it's
+                  plain source text, so it printed those 6 characters on screen instead
+                  of the chevron. Use the actual character. */}
+              {i > 0 && <span style={{ color: colors.textMuted, fontSize: 12 }}>{'\u203A'}</span>}
               {b.href
                 ? <Link href={b.href} style={{ fontSize: 12, color: colors.textSecondary }}>{b.label}</Link>
                 : <span style={{ fontSize: 12, color: colors.textMuted }}>{b.label}</span>}

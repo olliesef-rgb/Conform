@@ -3,6 +3,7 @@ import { withErrorReporting } from '@/lib/sentry/wrapRoute'
 import { createClient } from '@supabase/supabase-js'
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle } from 'docx'
 import { requireRecordProjectAccess, authErrorResponse } from '@/lib/auth/apiAuth'
+import { safeFilename } from '@/lib/safeFilename'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -100,7 +101,7 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'Content-Disposition': `attachment; filename="${swms.swms_number}-signon-rev${swms.revision}.docx"`,
+      'Content-Disposition': `attachment; filename="${safeFilename(swms.swms_number)}-signon-rev${swms.revision}.docx"`,
     },
   })
 }, 'SWMS sign-on export failed. This has been logged for review.')

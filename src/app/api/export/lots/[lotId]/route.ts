@@ -7,6 +7,7 @@ import {
 } from 'docx'
 import { requireRecordProjectAccess, authErrorResponse } from '@/lib/auth/apiAuth'
 import { safeFetchImageBuffer } from '@/lib/safeImageFetch'
+import { safeFilename } from '@/lib/safeFilename'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -299,7 +300,7 @@ export const GET = withErrorReporting(async function GET(req: NextRequest, { par
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'Content-Disposition': `attachment; filename="Lot-Package-${lotLabel}.docx"`,
+      'Content-Disposition': `attachment; filename="Lot-Package-${safeFilename(lotLabel)}.docx"`,
       'Cache-Control': 'no-store',
     },
   })

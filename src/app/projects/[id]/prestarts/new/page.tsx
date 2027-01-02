@@ -154,7 +154,15 @@ export default function NewPrestartPage() {
         setPermits(prev => {
           const next = { ...prev }
           for (const p of srcPermits as any[]) {
-            next[p.permit_type] = { status: p.status, reference: p.reference ?? '', notes: p.notes ?? '' }
+            // Carry the reference/notes forward for convenience, but NEVER
+            // the approval status itself - an "approved" permit from a
+            // previous day isn't approved for today, and copying it as
+            // already-approved meant today's Pre-Start could show a permit
+            // as signed off that nobody actually checked today. Only
+            // "not_required" is safe to carry forward as-is (nothing to
+            // re-approve); anything else resets to pending review.
+            const carriedStatus = p.status === 'not_required' ? 'not_required' : 'pending'
+            next[p.permit_type] = { status: carriedStatus, reference: p.reference ?? '', notes: p.notes ?? '' }
           }
           return next
         })

@@ -54,6 +54,10 @@ export default function EditPrestartPage() {
   const [notes, setNotes] = useState('')
   const [signedBy, setSignedBy] = useState('')
   const [confirmSignOff, setConfirmSignOff] = useState(false)
+  // The original sign-off time, so re-saving an already-signed Pre-Start
+  // (to fix a typo, add a note, etc) doesn't silently re-stamp signed_at to
+  // "now" every time - only a genuinely NEW sign-off should set it.
+  const [originalSignedAt, setOriginalSignedAt] = useState<string | null>(null)
 
   const [permits, setPermits] = useState<Record<string, PermitRow>>(
     Object.fromEntries(PERMIT_TYPES.map(t => [t, { status: 'not_required', reference: '', notes: '' }]))
@@ -121,6 +125,7 @@ export default function EditPrestartPage() {
       setNotes(src.notes ?? '')
       setSignedBy(src.signed_by ?? '')
       setConfirmSignOff(!!src.signed_at)
+      setOriginalSignedAt(src.signed_at ?? null)
 
       const { data: srcSwms } = await supabase.from('prestart_swms').select('swms_id').eq('prestart_id', prestartId)
       const swmsIds = ((srcSwms ?? []) as any[]).map(r => r.swms_id)
@@ -229,7 +234,12 @@ export default function EditPrestartPage() {
           simultaneous_operations: simops || null,
           notes: notes || null,
           signed_by: confirmSignOff ? (signedBy || null) : null,
-          signed_at: confirmSignOff ? new Date().toISOString() : null,
+          // Keep the original timestamp if this was already signed off and
+          // still is - only stamp "now" when sign-off is newly being
+          // confirmed. Without this, re-saving any edit to an already-signed
+          // Pre-Start silently moved its sign-off time to whenever the edit
+          // happened, even if nothing about the sign-off itself changed.
+          signed_at: confirmSignOff ? (originalSignedAt ?? new Date().toISOString()) : null,
         })
         .eq('id', prestartId)
       if (updateError) throw updateError

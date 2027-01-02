@@ -6,7 +6,8 @@ import {
   AlignmentType, BorderStyle, WidthType, ShadingType, VerticalAlign,
   PageOrientation, LevelFormat, HeadingLevel, PageBreak,
 } from 'docx'
-import { requireRecordProjectAccess, authErrorResponse } from '@/lib/auth/apiAuth'
+import { requireRecordProjectAccess, authErrorResponse, AuthSuccess } from '@/lib/auth/apiAuth'
+import { safeFilename } from '@/lib/safeFilename'
 
 // --- Supabase (service role - server only) ---
 const supabase = createClient(
@@ -158,6 +159,17 @@ export const GET = withErrorReporting(async function GET(
     .eq('id', itp.project_id)
     .single()
 
+  // Every exported ITP used to hardcode "GAJV" as the contractor, in both
+  // the default contractor name AND the fixed legend row - harmless while
+  // GAJV is the only customer, but wrong the moment a second organisation
+  // uses this. Use the caller's actual organisation name instead.
+  const { data: org } = await supabase
+    .from('organisations')
+    .select('name')
+    .eq('id', (auth as AuthSuccess).organisationId)
+    .single()
+  const orgName = org?.name || 'GAJV'
+
   // 3. Fetch activities
   const { data: activities } = await supabase
     .from('itp_activities')
@@ -264,7 +276,7 @@ export const GET = withErrorReporting(async function GET(
             ]}),
             new TableRow({ children: [
               labelCell('CONTRACTOR NAME:', 1600),
-              dataCell(itp.contractor_names?.join(', ') || 'GAJV', 3000),
+              dataCell(itp.contractor_names?.join(', ') || orgName, 3000),
               labelCell('RELATED CEP No:', 1600),
               dataCell(itp.related_cep_number || 'TBC', 3000),
               labelCell("ENGINEER'S NAME:", 1600),
@@ -328,7 +340,7 @@ export const GET = withErrorReporting(async function GET(
             'W = WITNESS POINT',
             'H = HOLD POINT',
             'S = SURVEILLANCE',
-            'GAJV = GHELLA ABERGELDIE JOINT VENTURE',
+            `GAJV = ${orgName.toUpperCase()}`,
             'S/C = SUBCONTRACTOR',
             'WSL = ENGINEER REPRESENTATIVE',
           ].map((t, i) => new TableCell({
@@ -571,7 +583,7 @@ export const GET = withErrorReporting(async function GET(
     status: 200,
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Disposition': `attachment; filename="${safeFilename(filename)}"`,
       'Content-Length': buffer.length.toString(),
     },
   })

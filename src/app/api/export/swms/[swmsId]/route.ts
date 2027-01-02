@@ -7,6 +7,7 @@ import {
   PageOrientation, LevelFormat, PageBreak,
 } from 'docx'
 import { requireRecordProjectAccess, authErrorResponse } from '@/lib/auth/apiAuth'
+import { safeFilename } from '@/lib/safeFilename'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -1309,7 +1310,7 @@ export const GET = withErrorReporting(async function GET(
     status: 200,
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Disposition': `attachment; filename="${safeFilename(filename)}"`,
       'Content-Length': buffer.length.toString(),
     },
   })

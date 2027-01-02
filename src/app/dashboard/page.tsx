@@ -120,8 +120,14 @@ export default function Dashboard() {
     router.push('/auth/login')
   }
 
-  const active = projects.filter(p => p.status !== 'closed').length
-  const closed = projects.filter(p => p.status === 'closed').length
+  // The project_status enum is active/completed/on_hold/archived - there is
+  // no 'closed' value, so this always read as 0 regardless of real project
+  // state. 'archived' is the closest match to what "Closed" means here.
+  // (Note: nothing in the app currently lets a project's status be set to
+  // anything but 'active' on creation - this at least makes the count
+  // correct once that exists, rather than permanently wrong.)
+  const active = projects.filter(p => p.status !== 'archived').length
+  const closed = projects.filter(p => p.status === 'archived').length
 
   return (
     <PageShell activeSection="projects">
