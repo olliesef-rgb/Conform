@@ -532,6 +532,18 @@ export function PageShell({ children, projectId, activeSection }: {
             </svg>
           </button>
           <span style={{ fontFamily: 'var(--font-wordmark)', fontStyle: 'italic', fontWeight: 900, fontSize: 15, color: '#F4F6F1' }}>CONFORM</span>
+          {projectId && (
+            <Link
+              href={`/projects/${projectId}/capture`}
+              aria-label="Site Capture"
+              style={{
+                marginLeft: 'auto', background: colors.sidebarActive, color: colors.sidebarActiveText,
+                borderRadius: 9999, width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}
+            >
+              <CaptureIcon />
+            </Link>
+          )}
         </div>
         <main style={{ flex: 1, overflow: 'auto' }}>{children}</main>
       </div>
@@ -586,6 +598,15 @@ function ActionsIcon() {
   )
 }
 
+function CaptureIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path d="M2 5.5a1 1 0 0 1 1-1h1.3l.6-1.1a1 1 0 0 1 .9-.5h4.4a1 1 0 0 1 .9.5l.6 1.1H13a1 1 0 0 1 1 1v6.8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5.5z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
+      <circle cx="8" cy="9" r="2.4" stroke="currentColor" strokeWidth="1.3"/>
+    </svg>
+  )
+}
+
 function Sidebar({ projectId, activeSection, mobileOpen, onNavigate }: {
   projectId?: string; activeSection?: string; mobileOpen?: boolean; onNavigate?: () => void
 }) {
@@ -624,6 +645,7 @@ function Sidebar({ projectId, activeSection, mobileOpen, onNavigate }: {
   ]
   const projectLinks = effectiveProjectId ? [
     { href: `/projects/${effectiveProjectId}`, icon: <Icon.overview />, label: 'Overview', key: 'overview' },
+    { href: `/projects/${effectiveProjectId}/capture`, icon: <CaptureIcon />, label: 'Site Capture', key: 'capture' },
     { href: `/projects/${effectiveProjectId}/prestarts`, icon: <PreStartIcon />, label: 'Pre-Starts', key: 'prestarts' },
     { href: `/projects/${effectiveProjectId}/allocations`, icon: <ResourcingIcon />, label: 'Resourcing', key: 'allocations' },
     { href: `/projects/${effectiveProjectId}/quality`, icon: <Icon.quality />, label: 'Quality', key: 'quality' },
